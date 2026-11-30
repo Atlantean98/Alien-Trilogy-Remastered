@@ -6,6 +6,9 @@ body:
   - type: markdown
     attributes:
       value: |
+        **One problem per issue, please.** If you've found several, open a separate issue for each one, so each can be
+        sorted by how serious it is, fixed and closed on its own.
+
         Thanks for taking the time to report this. The game keeps a log of every session: click **OPEN LOGS** in the
         launcher (or open `game\logs` in the release, `logs\` in a source build). Each session has its own folder,
         named by date and time. Your Windows user folder and user name are blanked out of these logs.
@@ -16,7 +19,7 @@ body:
     attributes:
       label: Version
       description: Shown on the launcher and in the corner of the game's main menu.
-      placeholder: v0.9.3-beta
+      placeholder: v0.9.5-beta
     validations:
       required: true
   - type: dropdown

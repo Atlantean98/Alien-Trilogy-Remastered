@@ -1,0 +1,25 @@
+name: Suggestion
+description: An idea, a new option or a change you'd like to see.
+title: "[Suggestion] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **One suggestion per issue, please.** If you have several, open a separate issue for each one, so each can be
+        considered, built and closed on its own.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown on the launcher and in the corner of the game's main menu.
+      placeholder: v0.9.5-beta
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your suggestion
+      description: What you'd like, and why it would help. If it's how the original game did something, say so.
+    validations:
+      required: true

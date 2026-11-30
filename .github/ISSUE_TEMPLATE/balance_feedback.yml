@@ -12,7 +12,8 @@ body:
     id: version
     attributes:
       label: Version
-      placeholder: v0.9.3-beta
+      description: Shown on the launcher and in the corner of the game's main menu.
+      placeholder: v0.9.5-beta
     validations:
       required: true
   - type: dropdown
