@@ -1,3 +1,5 @@
+#include "ExplorerHdTextures.h"
+#include "ExplorerSaveState.h"
 #include "ExplorerAssets.h"
 #include <fstream>
 #include <stdexcept>
@@ -5,13 +7,14 @@
 #include <cmath>
 std::vector<unsigned char> explorerRead(const std::filesystem::path& path){std::ifstream f(path,std::ios::binary|std::ios::ate);if(!f)throw std::runtime_error("Missing asset: "+path.string());auto n=f.tellg();if(n<0)throw std::runtime_error("Cannot size asset");std::vector<unsigned char> data(static_cast<size_t>(n));f.seekg(0);if(!f.read(reinterpret_cast<char*>(data.data()),n))throw std::runtime_error("Cannot read asset");return data;}
 ExplorerChunks explorerChunks(const std::filesystem::path& path){auto data=explorerRead(path);if(data.size()<12||std::string(data.begin(),data.begin()+4)!="FORM")throw std::runtime_error("Missing FORM header: "+path.string());ExplorerChunks result;for(size_t p=12;p+8<=data.size();){unsigned n=(unsigned(data[p+4])<<24)|(unsigned(data[p+5])<<16)|(unsigned(data[p+6])<<8)|data[p+7];if(p+8ull+n>data.size())throw std::runtime_error("Truncated FORM chunk");result[std::string(data.begin()+p,data.begin()+p+4)]={data.begin()+p+8,data.begin()+p+8+n};p+=8+n+(n&1);}return result;}
+ExplorerTextures::~ExplorerTextures(){for(auto& [key,page]:pages)ExplorerHdTextures::current().unbind(&page);}
 void ExplorerTextures::load(const std::filesystem::path& path,int transparentIndex){
-    pages.clear();rects.clear();auto chunks=explorerChunks(path);auto word=[](const auto& b,size_t p){if(p+2>b.size())throw std::runtime_error("Truncated texture descriptor");return unsigned(b[p])|(unsigned(b[p+1])<<8);};
+    for(auto& [key,page]:pages)ExplorerHdTextures::current().unbind(&page);pages.clear();rects.clear();auto chunks=explorerChunks(path);auto word=[](const auto& b,size_t p){if(p+2>b.size())throw std::runtime_error("Truncated texture descriptor");return unsigned(b[p])|(unsigned(b[p+1])<<8);};
     for(auto& [tag,data]:chunks)if(tag.starts_with("TP")){
         unsigned page=unsigned(std::stoi(tag.substr(2)));auto palette=chunks.find("CL"+tag.substr(2));if(palette==chunks.end()||palette->second.size()<36)throw std::runtime_error("Texture palette missing");if(data.size()!=65536&&data.size()!=32768)throw std::runtime_error("Unexpected texture page extent");
         unsigned colors=data.size()==32768?16:256, banks=word(palette->second,0);
         if(!banks||4ull+banks*colors*2ull>palette->second.size())throw std::runtime_error("Truncated texture palettes");
-        for(unsigned bank=0;bank<banks;++bank){auto& out=pages[page*256+bank];out.resize(65536);
+        for(unsigned bank=0;bank<banks;++bank){auto& out=pages[page*256+bank];out.resize(65536);ExplorerHdTextures::current().bind(&out,ExplorerHdTextures::key(data.data(),data.size(),palette->second.data()+4+bank*colors*2,colors*2));
             for(unsigned i=0;i<65536;++i){unsigned index=data.size()==65536?data[i]:(data[i/2]>>((i&1)*4))&15;auto offset=4+(bank*colors+index)*2;auto c=word(palette->second,offset);out[i]=(int(index)==transparentIndex?0u:((c==0||(c&0x7fff)==0x7c1f)?0u:0xff000000u))|(((c&31)*255/31)<<16)|((((c>>5)&31)*255/31)<<8)|(((c>>10)&31)*255/31);if(int(index)==transparentIndex)out[i]=0;}
         }
     }
@@ -55,3 +58,14 @@ std::vector<unsigned char> explorerDecodeFrame(const std::vector<unsigned char>&
 bool explorerPs1Image(const std::filesystem::path& root,const std::string& name,unsigned& width,unsigned& height,std::vector<unsigned>& pixels){auto path=root/"GameData/PS1/Decoded"/(name+".rgba");if(!std::filesystem::exists(path))return false;auto data=explorerRead(path);auto d=[&](unsigned p){return unsigned(data[p])|(unsigned(data[p+1])<<8)|(unsigned(data[p+2])<<16)|(unsigned(data[p+3])<<24);};if(data.size()<12||std::string(data.begin(),data.begin()+4)!="RGBA")throw std::runtime_error("Invalid decoded PS1 still");auto w=d(4),h=d(8);if(!w||!h||w>2048||h>2048||data.size()!=12ull+w*h*4ull)throw std::runtime_error("Invalid PS1 still extent");width=w;height=h;pixels.resize(w*h);for(unsigned i=0;i<pixels.size();++i)pixels[i]=d(12+i*4);return true;}
 int explorerPs1Track(const std::filesystem::path& root,const std::string& code){std::ifstream f(root/"GameData/PS1/level_music.txt");std::string level;int track;while(f>>level>>track)if(level==code&&track>=2&&track<=99)return track;return -1;}
 std::string explorerPs1SfxBank(const std::filesystem::path& root,const std::string& code){std::ifstream f(root/"GameData/PS1/level_sfx.txt");std::string level,bank;while(f>>level>>bank)if(level==code&&std::filesystem::exists(root/"GameData/PS1/CD"/bank))return bank;return {};}
+
+// Save states: each door's own progress (its cells are fixed by the map).
+void ExplorerDoors::saveState(trilogy::coop::Writer& w)const{
+ w.pod(unsigned(entries.size()));for(const auto& d:entries){w.pod(d.lock);w.pod(d.hold);w.pod(d.baseAttribute);w.pod(d.floor);w.pod(d.ceiling);w.pod(d.amount);w.pod(d.previous);w.pod(d.remaining);w.pod(d.target);}
+ w.pod(opened);w.pod(closed);
+}
+void ExplorerDoors::loadState(trilogy::coop::Reader& r){
+ if(r.pod<unsigned>()!=entries.size())throw std::runtime_error("This save state is from a different map");
+ for(auto& d:entries){d.lock=r.pod<unsigned>();d.hold=r.pod<unsigned>();d.baseAttribute=r.pod<unsigned>();d.floor=r.pod<int>();d.ceiling=r.pod<int>();d.amount=r.pod<float>();d.previous=r.pod<float>();d.remaining=r.pod<unsigned>();d.target=r.pod<bool>();}
+ opened=r.pod<unsigned>();closed=r.pod<unsigned>();
+}

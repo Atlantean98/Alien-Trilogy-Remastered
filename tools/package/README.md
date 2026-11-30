@@ -14,7 +14,7 @@ logic, with modern renderers and controls, the full campaign and new modes.
 | | |
 | --- | --- |
 | **The game** | *Alien Trilogy* for the **original PlayStation**, **NTSC-U (USA) release**, product code **SLUS-00007** |
-| **Disc image format** | **BIN/CUE** (a `.cue` file plus its `.bin` track file or files), dumped from your own disc |
+| **Disc image format** | **BIN/CUE** (a `.cue` file plus its `.bin` track file or files) or a **CHD**, dumped from your own disc |
 | **PC** | Windows 10 or 11, 64-bit; a DirectX 11, DirectX 12 or Vulkan graphics card (a software renderer is also included) |
 | **Disk space** | About 2 GB free for the imported game data |
 | **Optional** | [FFmpeg](https://ffmpeg.org/), only for the cinematics (see below) |
@@ -28,12 +28,16 @@ Dump your own disc with a CD-ripping tool that writes BIN/CUE in raw mode (2352-
 for example ImgBurn (*Create image file from disc*), CDRWIN, or a similar tool. You should end up with one `.cue` file and
 one or more `.bin` files in the same folder. Keep them together and keep the file names the `.cue` refers to.
 
+A **CHD** works too: a single compressed file, about half the size of the BIN/CUE. Make it from your BIN/CUE with MAME's
+`chdman createcd` (it keeps the audio tracks), or use the CHD you already have, as long as it was made from a complete
+dump of the disc, audio included.
+
 ## Installing
 
 1. **Extract the whole zip** to a normal folder you can write to, for example `Documents\Games\Alien Trilogy Remastered`.
    Don't run it from inside the zip, and avoid `Program Files`.
 2. Run **`Alien Trilogy Remastered.exe`** (the launcher).
-3. Click **SELECT DISC (.CUE)** and choose your disc image's `.cue` file, or drag the `.cue` onto the launcher window.
+3. Click **SELECT DISC (.CUE/.CHD)** and choose your disc image's `.cue` or `.chd` file, or drag it onto the launcher window.
 4. Wait for the import to finish (a few minutes). The launcher:
    - checks that the disc is the supported NTSC-U release
    - verifies and copies the game files
@@ -53,6 +57,33 @@ movies. To add them:
 1. Install FFmpeg. The easiest way is to open PowerShell and run `winget install Gyan.FFmpeg`. You can also download a
    build from [ffmpeg.org](https://ffmpeg.org/download.html) and add its `bin` folder to your `PATH`.
 2. Close and reopen the launcher, then click **RE-IMPORT DISC**.
+
+### Playing on Linux (Proton)
+
+There's no native Linux version yet. One is planned once the Windows version is finished. In the meantime, players
+report that the Windows version runs well through **Proton GE** on Linux and the Steam Deck:
+
+1. Extract the zip to a normal folder.
+2. In Steam, choose **Games → Add a Non-Steam Game to My Library**, browse to the folder and add
+   **`Alien Trilogy Remastered.exe`** (the launcher).
+3. Open the new entry's **Properties → Compatibility**, tick *Force the use of a specific Steam Play compatibility
+   tool* and choose **Proton GE** (install it with [ProtonUp-Qt](https://davidotek.github.io/protonup-qt/) if it isn't
+   listed).
+4. Launch it from Steam, import your disc as above (the file picker shows your Linux folders under `Z:`), and play.
+   **Vulkan** or **DirectX 11** are the renderers to pick.
+
+A few things are different under Proton:
+
+- **Cinematics:** the importer needs the *Windows* FFmpeg, inside the Proton prefix. Put a Windows build's
+  `ffmpeg.exe` and `ffprobe.exe` in the prefix's `drive_c/windows` folder, then click **RE-IMPORT DISC**. Or skip them:
+  the game plays fine without.
+- **Japanese:** the Japanese language pack uses the Windows Japanese fonts (MS Gothic or Yu Gothic). If its text shows
+  as boxes or gaps, install Japanese fonts into the prefix (for example `protontricks <app id> cjkfonts`), or pick
+  another language.
+- Your saves, settings and logs stay inside the extracted folder, as on Windows (see *Where things are kept*).
+
+Proton isn't officially supported yet, but reports are welcome: include your distribution, Proton version and the
+session log.
 
 ## What's in it
 

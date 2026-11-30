@@ -1,4 +1,4 @@
-"""The packaged game's disc import: checks and imports the player's own CUE/BIN, then builds the generated levels.
+"""The packaged game's disc import: checks and imports the player's own CUE/BIN or CHD, then builds the generated levels.
 
 Run by the launcher with the bundled Python. Progress goes to import_progress.txt beside the game folder
 ("<percent>\\n<message>"), a failure's reason to import_error.txt; the exit code is 0 on success.
@@ -75,8 +75,8 @@ def main():
     for path in (ERROR, PROGRESS):
         path.unlink(missing_ok=True)
     try:
-        if disc.suffix.lower() not in (".cue", ".bin"):
-            raise ValueError("Choose the disc image's .cue file (a BIN/CUE dump of your own disc).")
+        if disc.suffix.lower() not in (".cue", ".bin", ".chd"):
+            raise ValueError("Choose the disc image's .cue or .chd file (a BIN/CUE or CHD dump of your own disc).")
         if disc.suffix.lower() == ".cue" and not re.search(r'^\s*FILE\s+"[^"]+"\s+BINARY', disc.read_text(errors="replace"), re.I | re.M):
             raise ValueError("That .cue file does not name any .bin tracks.")
         builtins.print = watch

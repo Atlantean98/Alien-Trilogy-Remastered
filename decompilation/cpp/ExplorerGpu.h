@@ -15,6 +15,10 @@ public:
  void opaqueFan(const std::vector<unsigned>* texture,const ExplorerGpuVertex* vertices,unsigned count,bool fog);
  void triangle(const std::vector<unsigned>* texture,const std::array<ExplorerGpuVertex,3>&,bool fog=true,bool additive=false,bool translucent=false);
  void sprite(const std::vector<unsigned>& pixels,unsigned width,unsigned height,float left,float top,float scale,float z,bool flipped,float roll=0.0f,float originX=0.0f,float originY=0.0f);
+ void damageFlash(float amount);
+ void setBrightness(float value);   // the world's (not the HUD's) brightness curve exponent, 1 = as the original
+ // A first-person sprite for this frame (the weapon), in HUD coordinates: over the world, under the HUD layer.
+ void hudSprite(const std::vector<unsigned>& pixels,unsigned width,unsigned height,float left,float top,float scale);   // a red vignette for this frame, over the world and under the HUD
  void setDepthOfField(float strength);void finish(bool opaque,unsigned brightness=255);void setPhotoFilter(unsigned filter);
  void screenshot(const std::filesystem::path&);const char* name()const;
  unsigned drawCalls()const;unsigned triangles()const;

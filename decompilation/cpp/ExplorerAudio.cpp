@@ -86,7 +86,9 @@ struct ExplorerAudio::Impl {
     bool queueWeapon(unsigned slot,bool looping){
         if(paused||slot>=bank.size()||!bank[slot])return false;auto sample=bank[slot];
         if(looping&&std::any_of(voices.begin(),voices.end(),[&](const Voice& voice){return voice.weapon&&voice.loop&&voice.sound==sample;}))return true;
-        std::erase_if(voices,[](const Voice& voice){return voice.weapon;});
+        // A new weapon sound replaces the same sound's tail (a quick re-fire) and ends a looping one (the flamethrower's
+        // stop), but lets a different sound finish: the shotgun's pump comes a quarter second into its 1.6 s blast.
+        std::erase_if(voices,[&](const Voice& voice){return voice.weapon&&(voice.loop||voice.sound==sample);});
         voices.push_back({sample,0,.24f,looping,0,false,true});return true;
     }
     bool queueMenu(unsigned event){if(event>1||bank.size()<2||!bank[event])return false;std::erase_if(voices,[](const Voice& v){return v.menu;});voices.push_back({bank[event],0,.24f,false,0,false,false,true});return true;}
@@ -148,6 +150,7 @@ bool ExplorerAudio::start(){
 }
 void ExplorerAudio::pause(bool value){std::lock_guard lock(impl->mutex);impl->paused=value;}
 void ExplorerAudio::music(bool value){auto& p=*impl;std::lock_guard lock(p.mutex);p.musicEnabled=value;std::erase_if(p.voices,[](const Voice& v){return v.loop&&!v.weapon&&!v.ambient;});if(value&&p.track)p.voices.push_back({p.track,0,.22f,true});}
+double ExplorerAudio::soundSeconds(unsigned slot)const{auto& p=*impl;std::lock_guard lock(p.mutex);if(slot>=p.bank.size()||!p.bank[slot])return 0;auto& s=*p.bank[slot];return double(s.samples.size())/std::max(1u,s.channels)/std::max(1u,s.rate);}
 void ExplorerAudio::playWeapon(unsigned slot,bool looping){if(replayCue)replayCue({CueType::Weapon,slot,float(looping),0});auto& p=*impl;std::lock_guard lock(p.mutex);if(p.deviceReady)p.queueWeapon(slot,looping);}
 void ExplorerAudio::play(unsigned slot,float gain,float pan){if(replayCue)replayCue({CueType::Centered,slot,gain,pan});auto& p=*impl;std::lock_guard lock(p.mutex);if(!p.deviceReady||p.paused||slot>=p.bank.size()||!p.bank[slot]||p.voices.size()>=16||gain<.02f)return;if(slot==21||slot==22){p.queueTracker(slot,std::clamp(gain,0.f,1.f));return;}auto sample=p.bank[slot];unsigned same=0;for(auto& voice:p.voices)if(voice.sound==sample&&!voice.loop){++same;
         // Duplicate callbacks in the same simulation tick must not create a delayed copy.
@@ -243,6 +246,12 @@ unsigned ExplorerAudio::validateMixer(unsigned slot){
     {std::lock_guard lock(p.mutex);p.voices.clear();if(!p.queueWeapon(11,true))throw std::runtime_error("Missing flamethrower loop sample");}
     p.fill(out.data());
     {std::lock_guard lock(p.mutex);double position=p.voices.front().position;p.queueWeapon(11,true);if(p.voices.size()!=1||p.voices.front().position!=position)throw std::runtime_error("Flamethrower sound restarted or layered");if(!p.queueWeapon(10,false)||p.voices.size()!=1||p.voices.front().loop)throw std::runtime_error("Flamethrower release failed to stop sustained audio");p.voices.clear();}
+    // The shotgun's pump (15) starts a quarter second into its blast (16): the blast must play on to its end; firing
+    // again replaces the blast's tail only.
+    {std::lock_guard lock(p.mutex);p.voices.clear();if(!p.queueWeapon(16,false))throw std::runtime_error("Missing shotgun sample");}
+    p.fill(out.data());
+    {std::lock_guard lock(p.mutex);const double blast=p.voices.front().position;if(!p.queueWeapon(15,false)||p.voices.size()!=2||p.voices.front().position!=blast)throw std::runtime_error("Shotgun pump cut off the blast");
+     p.queueWeapon(16,false);if(p.voices.size()!=2||std::count_if(p.voices.begin(),p.voices.end(),[&](const Voice& v){return v.sound==p.bank[16];})!=1)throw std::runtime_error("Shotgun re-fire layered its blast");p.voices.clear();}
     // A complete single pulse and two seconds of quiet must finish before
     // another tone starts, even when gameplay requests a ping every frame.
     // A clear sweep (21) must not block an incoming enemy contact ping (22).

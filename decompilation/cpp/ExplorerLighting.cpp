@@ -1,3 +1,4 @@
+#include "ExplorerSaveState.h"
 #include "ExplorerLighting.h"
 #include <algorithm>
 #include <stdexcept>
@@ -48,3 +49,6 @@ void ExplorerPs1Lighting::tick(unsigned random){
  }
 }
 std::array<unsigned char,3> ExplorerPs1Lighting::color(unsigned face,unsigned corner)const{if(face>=faces.size()||faces[face]>=records.size())return {128,128,128};auto& r=records[faces[face]];constexpr unsigned offsets[]={4,0,8,12};unsigned at=r[24]==4?offsets[corner&3]:r[25]?4:0;return {r[at],r[at+1],r[at+2]};}
+
+void ExplorerLighting::saveState(trilogy::coop::Writer& w)const{w.pod(active);w.pod(remaining);w.pod(elapsed);w.pod(phase);w.pod(changes);w.pod(firstCue);}
+void ExplorerLighting::loadState(trilogy::coop::Reader& r){active=r.pod<bool>();remaining=r.pod<unsigned>();elapsed=r.pod<unsigned>();phase=r.pod<unsigned>();changes=r.pod<unsigned>();firstCue=r.pod<bool>();}

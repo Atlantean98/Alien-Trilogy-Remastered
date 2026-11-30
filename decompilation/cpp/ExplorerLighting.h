@@ -2,12 +2,14 @@
 // Host presentation sequence for the level 3 lighting family (L113, L114, L115).
 #include "ExplorerAssets.h"
 #include <stdexcept>
+namespace trilogy::coop {struct Writer;struct Reader;}
 class ExplorerLighting {
 public:
     void load(const std::filesystem::path&,bool enabled);
     int tick(); // Original SFX slot to cue, or -1.
     std::array<unsigned char,3> color(unsigned sourceFace,unsigned fallbackLight)const;
     bool active=false;unsigned remaining{},elapsed{},phase{},changes{};
+    void saveState(trilogy::coop::Writer&)const;void loadState(trilogy::coop::Reader&);   // save states (ExplorerSaveState.h)
     unsigned seconds()const{return (remaining+29)/30;}
     unsigned matchedFaces(unsigned index)const{return matched[index];}
 private:

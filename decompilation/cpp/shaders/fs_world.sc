@@ -2,11 +2,12 @@ $input v_texcoord0, v_color0, v_fog
 #include <bgfx_shader.sh>
 SAMPLER2D(s_tex,0);
 uniform vec4 u_screen;
+uniform vec4 u_brightness;   // x: the brightness curve's exponent (Options > Graphics), 1 for the HUD
 void main(){
  vec4 t=texture2D(s_tex,v_texcoord0);
  if(t.a<0.5)discard;
  float fog=(255.0-clamp(floor(v_fog.x/12.0)-170.0,0.0,255.0))/256.0;
- vec3 c=t.rgb*v_color0.rgb*mix(1.0,fog,v_fog.y);
+ vec3 c=pow(max(t.rgb*v_color0.rgb*mix(1.0,fog,v_fog.y),vec3(0.0,0.0,0.0)),vec3(u_brightness.x,u_brightness.x,u_brightness.x));
  float filterMode=u_screen.w;
  if(filterMode>0.5){
   float lum=clamp(dot(c,vec3(0.299,0.587,0.114)),0.0,1.0);

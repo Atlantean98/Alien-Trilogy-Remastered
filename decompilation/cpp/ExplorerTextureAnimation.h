@@ -7,6 +7,11 @@
 class ExplorerTextureAnimation {
  struct State {unsigned begin=0,cursor=0,end=0,delay=1,period=1,progress=0,required=0;bool stopped=false;};
  std::vector<State> states;
+public:
+ // save states: every animation's place (some draw on the game's random numbers, so they must resume in step)
+ template<class W>void saveState(W& w)const{w.list(states);}
+ template<class R>void loadState(R& r){states=r.template list<State>(1u<<20);}
+private:
  void enter(trilogy::original::PlayerControlMemory m,State& s,unsigned& texture){
   for(unsigned budget=0;budget<1024;++budget){
    if(s.cursor>=s.end){s.stopped=true;return;}unsigned value=m.w(s.cursor+2);

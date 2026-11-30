@@ -22,6 +22,7 @@ public:
     unsigned validateSpatialMixer();unsigned validateMovieMixer(const std::filesystem::path&);
     void playMenu(unsigned event);
     void playWeapon(unsigned slot,bool loop=false);
+    double soundSeconds(unsigned slot)const;   // development: a loaded sound's length
     void play(unsigned slot,float gain=1,float pan=0);void music(bool);
     unsigned ps1WeaponSamples()const;unsigned ps1PermanentSamples()const;unsigned ps1LevelSamples()const;unsigned musicTrack()const;unsigned slots()const;unsigned missingSamples()const;bool hasSample(unsigned slot)const;unsigned sampleLength(unsigned slot)const;bool musicAvailable()const;bool ready()const;
     void writeDiagnostic(const std::filesystem::path&);

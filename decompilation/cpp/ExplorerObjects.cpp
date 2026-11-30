@@ -1,3 +1,4 @@
+#include "ExplorerSaveState.h"
 #include "ExplorerObjects.h"
 #include <algorithm>
 #include <stdexcept>
@@ -59,3 +60,6 @@ void ExplorerObjects::tick(){
 
 std::vector<unsigned char> ExplorerObjects::networkRemoved()const{std::vector<unsigned char> state;for(bool value:removed)state.push_back(value);return state;}
 void ExplorerObjects::networkRemoved(const std::vector<unsigned char>& state){if(state.size()!=removed.size())throw std::runtime_error("Co-op object catalogue differs");for(unsigned i=0;i<state.size();++i){if(state[i]>1)throw std::runtime_error("Invalid co-op object flag");removed[i]=state[i]!=0;}}
+
+void ExplorerObjects::saveState(trilogy::coop::Writer& w)const{w.list(networkRemoved());w.list(effects);w.pod(destroyed);w.pod(exploded);}
+void ExplorerObjects::loadState(trilogy::coop::Reader& r){networkRemoved(r.list<unsigned char>(explorer_state::Limit));effects=r.list<Effect>(explorer_state::Limit);destroyed=r.pod<unsigned>();exploded=r.pod<unsigned>();}

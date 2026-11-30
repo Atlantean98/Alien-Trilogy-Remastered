@@ -64,10 +64,25 @@ def main():
     # the importer and the level builders
     for rel in ("tools/import_pc_ps1.py", "tools/build_game_data.py", "tools/build_extermination_decks.py", "tools/stitch_maps.py",
                 "tools/package/package_import.py", "DemoWork/importer.py", "DemoWork/disc_input.py", "DemoWork/chd_reader.py",
-                "DemoWork/mdec.py", "DemoWork/supported_files.json", "Xbox360/tools/trilogy_level.py",
+                "DemoWork/mdec.py", "DemoWork/supported_files.json", "DemoWork/third_party/libchdr-build/libchdr.dll",
+                "Xbox360/tools/trilogy_level.py",
                 "Xbox360/tools/make_survival_map.py", "Xbox360/tools/make_survival_lairs.py"):
         copy(ROOT / rel, GAME / rel)
     (GAME / "Xbox360/assets").mkdir(parents=True)
+    # language packs (Options > Language), and the tool that writes a blank one for translators
+    for pack in sorted((ROOT / "languages").glob("*.txt")):
+        if pack.name != "template.txt":
+            copy(pack, GAME / "languages" / pack.name)
+    copy(ROOT / "tools/language_template.py", GAME / "tools/language_template.py")
+    # HD textures (Options > Graphics, off by default): ElectronicRave's HD texture pack, credited in the game's credits,
+    # with its readme, and the index that says which image belongs to which original texture page
+    copy(ROOT / "textures/index.txt", GAME / "textures/index.txt")
+    pack = ROOT / "Alien Trilogy HD Texture Mod by ElectronicRave"
+    if not (pack / "SLUS-00007/replacements").is_dir():
+        raise SystemExit(f"Put ElectronicRave's HD texture pack in {pack.name}/ first (it ships with the game)")
+    for image in sorted((pack / "SLUS-00007/replacements").rglob("*.png")):
+        copy(image, GAME / "textures/ElectronicRave" / image.relative_to(pack / "SLUS-00007/replacements"))
+    copy(pack / "Readme.txt", GAME / "textures/ElectronicRave/Readme.txt")
     # a private Python (standard library zipped, plus Pillow), so players install nothing
     py = GAME / "tools/python"
     for name in ("python.exe", "python3.dll", f"python{sys.version_info.major}{sys.version_info.minor}.dll", "vcruntime140.dll", "vcruntime140_1.dll", "LICENSE.txt"):
@@ -134,6 +149,11 @@ END END BLOCK "VarFileInfo" BEGIN VALUE "Translation", 0x409, 1200 END END
         "bimg (BSD 2-Clause)": ROOT / "decompilation/cpp/build/_deps/bimg-src/LICENSE",
         "Python (PSF License)": PYTHON / "LICENSE.txt",
         "Pillow (MIT-CMU License)": next((dist / n for n in ("LICENSE", "licenses/LICENSE") if (dist / n).exists()), None),
+        "libchdr (BSD 3-Clause; reads CHD disc images)": ROOT / "DemoWork/third_party/libchdr-master/LICENSE.txt",
+        "LZMA SDK, inside libchdr (public domain)": ROOT / "DemoWork/third_party/libchdr-master/deps/lzma-26.02/LICENSE",
+        "Zstandard, miniz and dr_flac, inside libchdr (BSD; MIT and public domain)": ROOT / "tools/package/libchdr-bundled-notices.txt",
+        "Alien Trilogy HD Texture Pack by ElectronicRave (textures/ElectronicRave; its readme)":
+            ROOT / "Alien Trilogy HD Texture Mod by ElectronicRave/Readme.txt",
     }
     for f in sorted((ROOT / "DemoWork/third_party/llvm-licenses").glob("*")):
         notices[f"LLVM runtime: {f.stem} (Apache 2.0 with LLVM Exceptions)"] = f
@@ -171,7 +191,8 @@ END END BLOCK "VarFileInfo" BEGIN VALUE "Translation", 0x409, 1200 END END
     archive.unlink(missing_ok=True)
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for f in files:
-            z.write(f, (Path(NAME) / f.relative_to(OUT)).as_posix())
+            png = f.suffix.lower() == ".png"   # already compressed: stored as they are
+            z.write(f, (Path(NAME) / f.relative_to(OUT)).as_posix(), zipfile.ZIP_STORED if png else zipfile.ZIP_DEFLATED)
     print(f"Packaged {len(files)} files: {OUT}")
     print(f"Zip: {archive} ({archive.stat().st_size / 1e6:.1f} MB)")
 

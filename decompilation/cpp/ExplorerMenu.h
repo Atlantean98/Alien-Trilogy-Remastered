@@ -30,7 +30,7 @@ public:
  unsigned survivalSkulls=0,survivalRunIndex=0;
  std::vector<SurvivalRun> survivalRuns;
  std::filesystem::path survivalHistoryPath()const{return root/"survival_history.txt";}
- enum Command {None,Start,Resume,Load1,Load2,Load3,Save1,Save2,Save3,Display,Quit,Apply,Restart,Weapon0,Weapon1,Weapon2,Weapon3,Weapon4,NextMission,LoadPassword,CheatsChanged,UseBattery,CoopHost,CoopJoin,CoopStart,CoopReady,CoopLeave,CoopCopyInvite,CoopPasteInvite,CoopAdvance,MainMenu,SurvivalStart,ReplayWatch,ReplayScreenshots,QueensRevengeStart,IsolationStart,IsolationContinue,ExterminationSave1,ExterminationSave2,ExterminationSave3,ExterminationLoad1,ExterminationLoad2,ExterminationLoad3};
+ enum Command {None,Start,Resume,Load1,Load2,Load3,Save1,Save2,Save3,Display,Quit,Apply,Restart,Weapon0,Weapon1,Weapon2,Weapon3,Weapon4,NextMission,LoadPassword,CheatsChanged,UseBattery,CoopHost,CoopJoin,CoopStart,CoopReady,CoopLeave,CoopCopyInvite,CoopPasteInvite,CoopAdvance,MainMenu,SurvivalStart,ReplayWatch,ReplayScreenshots,QueensRevengeStart,IsolationStart,IsolationContinue,ExterminationSave1,ExterminationSave2,ExterminationSave3,ExterminationLoad1,ExterminationLoad2,ExterminationLoad3,StateSave1,StateSave2,StateSave3,StateLoad1,StateLoad2,StateLoad3};
  bool coopSession=false;bool coopHost=false,coopConnected=false,coopReady=false,coopFinished=false;unsigned coopDifficulty=1,coopMode=0;std::wstring coopStatus,coopScoreText;std::wstring coopAddress=L"127.0.0.1",coopPort=L"27871",coopInvitation;int coopEditing=-1;
  std::vector<ExplorerMonitor> monitors;std::string monitorDevice;void refreshMonitors(){monitors=explorerMonitors();}
  bool usingController=false,playstationPrompts=false;void drawPrompts(HDC dc,int width,int top,double scale,const std::vector<ExplorerPrompt>& prompts)const{explorerDrawPrompts(dc,originalFont,prompts,playstationPrompts,width,top,scale);}
@@ -53,17 +53,38 @@ public:
  // Rows whose value Left/Right steps through (drawn with an arrow either side; clicking an arrow steps it).
  bool adjustable(unsigned row)const;int arrowAt(int x,int y,int width,int height,unsigned row)const;
  void draw(HDC,int width,int height);
+ // The automap can be turned by dragging it (mapGrab on the button going down, mapDrag while it moves, mapDragging false
+ // when it comes up); mapRotation is the turn in radians, mapBox where it was last drawn.
+ bool mapGrab(int x,int y);void mapDrag(int x,int y);bool mapDragging=false;double mapRotation=0,mapDragAngle=0;
+ void drawMap(HDC,RECT box,int height)const;mutable RECT mapBox{};
  void drawOriginalText(HDC dc,const std::wstring& text,int x,int y,double scale,unsigned color=0xffffff)const{originalFont.paragraph(dc,text,x,y,scale,color);}
  void persist()const;void defaults();
  std::wstring slot(unsigned)const;
  std::vector<std::wstring> labels()const{return rows();}
- bool performanceDisplay=false;bool headphoneAudio=false;unsigned textureFiltering=0;unsigned antialiasing=0;std::vector<unsigned> antialiasingModes{0,2,4,8};
- std::array<unsigned,9> controllerBindings=ExplorerController::DefaultBindings;int controllerListening=-1;bool controllerRumbleTest=false;unsigned controllerSensitivityY=3,controllerVibration=70;
+ bool performanceDisplay=false;unsigned crosshair=2;   // ExplorerCrosshair::Style: 0 off, 1 static, 2 reactive
+ bool damageFlash=false;unsigned brightness=5;   // 1-9, 5 = the original
+ // The world's brightness curve for a level, as the exponent of a gamma curve (out = in^e, 0..1): 5 is the original
+ // (1); 9 lifts the shadows (0.7: near-black 0.05 -> 0.12, mid-grey 0.5 -> 0.62, white stays white); 1 darkens (1.25).
+ static float brightnessScale(unsigned level){const int d=int(std::clamp(level,1u,9u))-5;return d<0?1.f-d*.0625f:1.f-d*.075f;}bool hdTextures=false;   // HD textures from a pack under textures/ (ExplorerHdTextures.h), off by default
+ bool progressSaved=false;   // saved since this mission's results came up (else Continue asks first)
+ bool saveAnywhere=false;   // save states (Options; off by default): the solo campaign only
+ bool stateAllowed=false;   // set when pausing: the game in play is the solo campaign
+ std::wstring stateSlot(unsigned)const;unsigned hitVibration=2;   // rumble when hurt: 0 off, 1 light (fixed), 2 strong (by the damage)   // a faint red flash over the view when the player is hurt (not in the original)
+ bool headphoneAudio=false;unsigned textureFiltering=0;unsigned antialiasing=0;std::vector<unsigned> antialiasingModes{0,2,4,8};
+ std::array<unsigned,11> controllerBindings=ExplorerController::DefaultBindings;int controllerListening=-1;bool controllerRumbleTest=false;unsigned controllerSensitivityY=3,controllerVibration=70;
  bool controllerEnabled=true,controllerInvert=false,vsync=false;unsigned controllerSensitivity=3,controllerDeadzone=18,frameLimit=60;
  enum DisplayMode : unsigned {Windowed, Borderless, Fullscreen};
  unsigned displayMode=Windowed;
  bool difficultyLocked=false;bool open=false,hasGame=false,invert=false,sway=false;unsigned difficulty=1,sensitivity=3,sfx=100,music=100,resolution=0,renderQuality=0,renderer=0,fov=70,aspect=0;
- std::array<unsigned,11> bindings{'W','S','A','D',VK_SPACE,'E','Q','B','R',VK_SHIFT,VK_RBUTTON};
+ // Slot 8 (Restart) is kept so older settings files still line up, but it is no longer shown or used: the mission is
+ // restarted from the pause menu only. Controls rows skip it (bindingAt).
+ static constexpr unsigned HiddenBinding=8;unsigned bindingRows()const{return unsigned(bindings.size())-1;}unsigned bindingAt(unsigned row)const{return row<HiddenBinding?row:row+1;}
+ std::array<unsigned,13> bindings{'W','S','A','D',VK_SPACE,'E','Q','B',VK_BACK,VK_SHIFT,VK_RBUTTON,'C','R'};   // ... Restart (Backspace), ..., Look (hold), Reload (R)
+ // Reload: not in the original (it reloads when a clip runs dry); tops the clip up from a spare one, if not already full.
+ // Free look (Options): the mouse and right stick look up and down. Off is the original PC game's way: hold Look and
+ // Forward/Back tilt the view, which springs back level when Look is let go.
+ bool freeLook=true;bool recordReplays=true;   // Replays page: record each mission and Survival run
+ void deleteReplay(bool all);bool originalWeaponSwitch=false,levelFades=true;
  std::array<unsigned,3> resultPercent{};ULONGLONG resultsStarted{};bool resultsRevealed=false,assessmentPassed=true;unsigned assessmentRequired=0;
  std::wstring controllerName=L"No controller connected";
  std::wstring message,missionNote,passwordText,levelPassword;bool cheatsUnlocked=false,godMode=false,infiniteAmmo=false,noClip=false,giveWeapons=false;unsigned startLevel=0;std::array<unsigned,5> ammunition{},reserves{};std::array<bool,5> owned{};unsigned equipped{};unsigned batteries{};unsigned selection=0;std::string page="main";

@@ -59,7 +59,7 @@ void status(const std::wstring& text, int percent) { SetWindowTextW(statusBox, t
 void controls() {
     const bool idle = !importer.hProcess && !running.hProcess;
     EnableWindow(chooseButton, idle); EnableWindow(rendererBox, idle); EnableWindow(playButton, idle && imported());
-    SetWindowTextW(chooseButton, imported() ? L"RE-IMPORT DISC" : L"SELECT DISC (.CUE)");
+    SetWindowTextW(chooseButton, imported() ? L"RE-IMPORT DISC" : L"SELECT DISC (.CUE/.CHD)");
 }
 void idleStatus() {
     if (imported())
@@ -67,7 +67,7 @@ void idleStatus() {
                            : L"Your disc is imported (without the cinematics - FFmpeg was not installed). Choose a renderer, then PLAY.", 100);
     else
         status(L"To play, select your own disc image: Alien Trilogy for PlayStation, NTSC-U (USA), SLUS-00007, dumped as BIN/CUE.\r\n"
-               L"Choose its .cue file, or drop it onto this window. See README.md for help.", 0);
+               L"Choose its .cue or .chd file, or drop it onto this window. See README.md for help.", 0);
 }
 // The game writes one folder per run under game\logs (session.log, and crash.txt after a crash).
 fs::path latestLog() {
@@ -106,8 +106,8 @@ void import(const fs::path& image) {
     if (importer.hProcess || running.hProcess) return;
     auto ext = image.extension().wstring();
     std::transform(ext.begin(), ext.end(), ext.begin(), ::towlower);
-    if (ext != L".cue" && ext != L".bin") {
-        MessageBoxW(window, L"Choose the disc image's .cue file. Alien Trilogy needs a BIN/CUE dump of your own NTSC-U disc (ISO images lose the CD music).", TrilogyTitle, MB_OK | MB_ICONWARNING);
+    if (ext != L".cue" && ext != L".bin" && ext != L".chd") {
+        MessageBoxW(window, L"Choose the disc image's .cue or .chd file. Alien Trilogy needs a BIN/CUE or CHD dump of your own NTSC-U disc (ISO images lose the CD music).", TrilogyTitle, MB_OK | MB_ICONWARNING);
         return;
     }
     std::error_code ignored;
@@ -122,9 +122,9 @@ void import(const fs::path& image) {
 void choose() {
     wchar_t selected[32768]{};
     OPENFILENAMEW dialog{}; dialog.lStructSize = sizeof dialog; dialog.hwndOwner = window;
-    dialog.lpstrFilter = L"Disc image (*.cue)\0*.cue\0Disc image track (*.bin)\0*.bin\0\0";
+    dialog.lpstrFilter = L"Disc image (*.cue, *.chd)\0*.cue;*.chd\0Disc image track (*.bin)\0*.bin\0\0";
     dialog.lpstrFile = selected; dialog.nMaxFile = 32768;
-    dialog.lpstrTitle = L"Select your Alien Trilogy (PlayStation, NTSC-U, SLUS-00007) .cue file";
+    dialog.lpstrTitle = L"Select your Alien Trilogy (PlayStation, NTSC-U, SLUS-00007) .cue or .chd file";
     dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
     if (GetOpenFileNameW(&dialog)) import(selected);
 }

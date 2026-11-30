@@ -17,13 +17,24 @@ void ExplorerHud::load(PlayerControlMemory memory,const std::filesystem::path& r
 chunks=explorerChunks(root/"GameData/PS1/CD/GFX/MM9.BND");auto clut=chunks.at("C000");palette.assign(768,0);for(unsigned i=0;i<256;++i){unsigned c=clut.at(i*2)|(unsigned(clut.at(i*2+1))<<8);palette[i*3]=(c&31)*63/31;palette[i*3+1]=((c>>5)&31)*63/31;palette[i*3+2]=((c>>10)&31)*63/31;}m.b(0xa0ab4,0);for(unsigned p=0xa0abe;p<=0xa0ad4;p+=2)m.w(p,0);resetWeaponSlots(m);m.w(0xa0aae,0);m.w(0xa0aac,0);awardPickup(m,0,15,2);ammo=m.w(0xa0abe);reloadTicks=0;cache.clear();animation(0);weapon();}
 void ExplorerHud::animation(unsigned index){mode=index;group=m.d(table+index*8);program=m.d(table+index*8+4);m.d(Object+0x14,group);m.d(Object+0x18,program+2);m.d(Object+0x1c,program+4);m.w(Object+0x30,1);m.w(Object+0x32,m.w(program));m.b(Object+0x36,0);m.w(Object+0x3a,0);advanceAnimation(m,Object);captureSound();}
 void ExplorerHud::tick(bool rapidFire){
+    previousSwitchOffset=switchOffset;
+    if(switchStage==1){switchOffset=std::min(128u,switchOffset+16);if(switchOffset==128){const unsigned target=pendingWeapon;select(target);switchStage=2;switchOffset=previousSwitchOffset=128;}}
+    else if(switchStage==2){switchOffset-=16;if(!switchOffset)switchStage=0;}
     ++trackerTicks;if(trackerTicks&1){if(trackerPause)--trackerPause;else if(trackerHold)--trackerHold;else{trackerFrame=(trackerFrame+1)&7;trackerHold=1;if(!trackerFrame){trackerPause=32;trackerPing=true;}}}
 if(reloadTicks&&!--reloadTicks){auto address=reserveAddress();if(address&&m.w(address)){m.w(address,m.w(address)-1);m.w(ammoAddress(),selectedWeapon==0?15:100);}else if(selectedWeapon==0)m.w(ammoAddress(),1);}syncAmmo();for(unsigned i=0;i<(rapidFire&&mode==1?2u:1u);++i){bool due=m.w(Object+0x30)==1;advanceAnimation(m,Object);if(due)captureSound();if(m.b(Object+0x36)&6)break;}if(mode&&(m.b(Object+0x36)&6))animation(0);if(!ammo&&!mode&&!reloadTicks)reload();}
 void ExplorerHud::fire(bool consume){if(consume&&!canFire())return;if(consume){--ammo;m.w(ammoAddress(),ammo);}else syncAmmo();if(selectedWeapon==4)flameActive=true;if(mode!=1||selectedWeapon!=4)animation(1);}
-void ExplorerHud::reload(){if(!reloadTicks&&reserveAddress()&&ammo<(selectedWeapon==0?15u:100u)&&(reserve()||(selectedWeapon==0&&!ammo))){reloadTicks=30;animation(2);if(selectedWeapon!=3)soundCues.push_back(reloadSound());}}
+void ExplorerHud::reload(){if(!switchStage&&!reloadTicks&&reserveAddress()&&ammo<(selectedWeapon==0?15u:100u)&&(reserve()||(selectedWeapon==0&&!ammo))){reloadTicks=30;animation(2);if(selectedWeapon!=3)soundCues.push_back(reloadSound());}}
 const ExplorerSprite& ExplorerHud::weapon(){auto frame=m.d(Object+0x10);static const ExplorerSprite empty{};if(!frame)return empty;if(cache.contains(frame))return cache.at(frame);unsigned width=m.w(frame+4),height=m.w(frame+6);if(!width||!height||width*height>65536)throw std::runtime_error("Invalid weapon frame size");const std::vector<unsigned char>* selected=nullptr;unsigned count=program>group&&(program-group)%12==0?std::min(32u,(program-group)/12):1;
     for(auto& [tag,data]:chunks)if(tag[0]=='F'){bool valid=true;for(unsigned i=0;i<count;++i){auto r=group+i*12;try{explorerDecodeFrame(data,m.d(r+8),m.w(r+4)*unsigned(m.w(r+6)));}catch(const std::exception&){valid=false;break;}}if(valid){selected=&data;break;}}
     if(!selected)throw std::runtime_error("Weapon frame group does not match selected weapon bundle");auto raw=explorerDecodeFrame(*selected,m.d(frame+8),width*height);ExplorerSprite sprite;sprite.width=width;sprite.height=height;sprite.left=m.s(frame);sprite.top=m.s(frame+2);sprite.pixels.resize(raw.size());for(unsigned i=0;i<raw.size();++i){unsigned index=raw[i];if(!index)continue;unsigned p=index*3;if(p+2>=palette.size())p=0;auto channel=[&](unsigned c){return std::min(255u,unsigned(palette[p+c])*4);};sprite.pixels[i]=0xff000000u|(channel(0)<<16)|(channel(1)<<8)|channel(2);}return cache.emplace(frame,std::move(sprite)).first->second;
+}
+
+std::vector<const ExplorerSprite*> ExplorerHud::weaponFrames(){
+    std::vector<const ExplorerSprite*> out;const auto savedFrame=m.d(Object+0x10);const auto savedGroup=group,savedProgram=program;
+    for(unsigned i=0;i<8;++i){auto g=m.d(table+i*8),p=m.d(table+i*8+4);if(!g||!p||g>=0x1000000||p>=0x1000000)break;group=g;program=p;
+        unsigned count=p>g&&(p-g)%12==0?std::min(32u,(p-g)/12):1;
+        for(unsigned k=0;k<count;++k){m.d(Object+0x10,g+k*12);try{auto& s=weapon();if(s.width)out.push_back(&s);}catch(const std::exception&){}}}
+    group=savedGroup;program=savedProgram;m.d(Object+0x10,savedFrame);return out;
 }
 
 std::vector<std::array<double,2>> ExplorerHud::contacts(PlayerControlMemory m,std::span<const unsigned> entities,const Vec3s& player,int yaw){
@@ -46,14 +57,19 @@ unsigned ExplorerHud::reserveAddress()const{constexpr unsigned addresses[]={0xa0
 void ExplorerHud::syncAmmo(){ammo=m.w(ammoAddress());}
 unsigned ExplorerHud::reserve()const{return reserveAddress()?m.w(reserveAddress()):0;}
 bool ExplorerHud::owns(unsigned weapon)const{constexpr unsigned flags[]={4,8,16,64,32};return weapon<5&&(m.b(0xa0ab4)&flags[weapon]);}
-const wchar_t* ExplorerHud::weaponName()const{constexpr const wchar_t* names[]={L"Pistol",L"Shotgun",L"Pulse rifle",L"Smartgun",L"Flamethrower"};return names[selectedWeapon];}
+const wchar_t* ExplorerHud::weaponName()const{constexpr const wchar_t* names[]={L"Pistol",L"Shotgun",L"Pulse rifle",L"Smartgun",L"Flamethrower"};return names[switchStage==1?pendingWeapon:selectedWeapon];}
 unsigned ExplorerHud::fireSound()const{constexpr unsigned sounds[]={ExplorerAudio::PistolFire,16,6,19,11};return sounds[selectedWeapon];}
 unsigned ExplorerHud::reloadSound()const{constexpr unsigned sounds[]={ExplorerAudio::PistolReload,15,5,18,10};return sounds[selectedWeapon];}
 bool ExplorerHud::select(unsigned weapon){
     if(!owns(weapon)||weapon==selectedWeapon)return false;constexpr unsigned tables[]={0x9ce14,0x9ce04,0x9cde4,0x9ce44,0x9ce2c};constexpr const char* bundles[]={"MM9.BND","SHOTGUN.BND","PULSE.BND","SMART.BND","FLAME.BND"};
-    soundCues.clear();stopFiring();selectedWeapon=weapon;table=tables[weapon];m.w(0xa0aae,weapon);reloadTicks=0;chunks=explorerChunks(assetRoot/"GameData/PS1/CD/GFX"/bundles[weapon]);auto clut=chunks.at("C000");for(unsigned i=0;i<256;++i){unsigned c=clut.at(i*2)|(unsigned(clut.at(i*2+1))<<8);palette[i*3]=(c&31)*63/31;palette[i*3+1]=((c>>5)&31)*63/31;palette[i*3+2]=((c>>10)&31)*63/31;}cache.clear();syncAmmo();animation(0);soundCues.push_back(reloadSound());this->weapon();return true;
+    soundCues.clear();stopFiring();switchStage=switchOffset=previousSwitchOffset=0;selectedWeapon=weapon;table=tables[weapon];m.w(0xa0aae,weapon);reloadTicks=0;chunks=explorerChunks(assetRoot/"GameData/PS1/CD/GFX"/bundles[weapon]);auto clut=chunks.at("C000");for(unsigned i=0;i<256;++i){unsigned c=clut.at(i*2)|(unsigned(clut.at(i*2+1))<<8);palette[i*3]=(c&31)*63/31;palette[i*3+1]=((c>>5)&31)*63/31;palette[i*3+2]=((c>>10)&31)*63/31;}cache.clear();syncAmmo();animation(0);soundCues.push_back(reloadSound());this->weapon();return true;
 }
-bool ExplorerHud::cycle(int direction){for(unsigned offset=1;offset<5;++offset){unsigned candidate=(int(selectedWeapon)+direction*int(offset)+25)%5;if(owns(candidate))return select(candidate);}return false;}
+bool ExplorerHud::cycle(int direction){const unsigned from=switchStage==1?pendingWeapon:selectedWeapon;for(unsigned offset=1;offset<5;++offset){unsigned candidate=(int(from)+direction*int(offset)+25)%5;if(owns(candidate))return choose(candidate);}return false;}
+bool ExplorerHud::choose(unsigned weapon){
+    if(!animatedSwitch)return select(weapon);
+    if(!owns(weapon)||(switchStage!=1&&weapon==selectedWeapon)||(switchStage==1&&weapon==pendingWeapon))return false;
+    pendingWeapon=weapon;if(switchStage!=1){switchStage=1;stopFiring();if(mode&&mode!=2)animation(0);}return true;
+}
 
 void ExplorerHud::captureSound(){if(m.b(Object+0x36)&16)soundCues.push_back(m.w(Object+0x38));}
 void ExplorerHud::stopFiring(){if(flameActive){flameActive=false;animation(0);soundCues.push_back(10);}}

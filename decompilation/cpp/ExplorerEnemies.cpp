@@ -1,3 +1,4 @@
+#include "ExplorerSaveState.h"
 #include "ExplorerDiagnostics.h"
 #include "ExplorerEnemies.h"
 #include "ExplorerSurvivalState.h"
@@ -487,6 +488,29 @@ void ExplorerEnemies::corpseContact(const Vec3s& position,unsigned healthValue){
         terrainDamage(survivalSkullEnabled(survivalSkulls,GameOverManSkull)?2:1,5);break;
     }
 }
+int ExplorerEnemies::autoAimPitch(const Vec3s& position,int yaw,int fallback,unsigned weapon){
+    const double angle=yaw*6.283185307179586/4096,cs=std::cos(angle),sn=std::sin(angle);double best=1e9;int pitch=fallback;
+    for(auto e:active()){if(e==perchedQueen||m.s(e+0x58)<=0||m.b(e+0x6f)>=7)continue;
+        const double dx=m.s(e)-position[0],dz=m.s(e+4)-position[2],depth=-dx*sn+dz*cs,right=-(dx*cs+dz*sn);
+        if(depth<64||depth>=5100||depth>=best||std::abs(right)>std::max<int>(m.s(e+8),128)+depth*.08)continue;   // about 4.5 degrees either side
+        if(!clearSegment(e,position[0]+m.w(0xa0c34),position[2]+m.w(0xa0c36),m.s(e)+m.w(0xa0c34),m.s(e+4)+m.w(0xa0c36),false))continue;
+        best=depth;const double rise=m.s(e+2)-(position[1]+672.0);   // the shot leaves at eye height less 0x60
+        pitch=int(std::lround(std::atan2(rise,depth)*4096/6.283185307179586));}
+    // Destructible map objects: a cell's occupant (byte 12, 0x14 up) with its object (byte 4) not yet destroyed. A bullet
+    // hits one between the floor and 0x200 above it (0x400 for 0x19), so aim at the middle; 0x15, 0x1c and 0x1d are hit
+    // at any height and need no aim.
+    const unsigned width=m.w(0xa0c30),height=m.w(0xa0c32),grid=m.d(0xa0c40),table=m.d(0x2367fc);const int offsetX=m.w(0xa0c34),offsetZ=m.w(0xa0c36);
+    for(unsigned i=0;i<width*height;++i){const auto cell=grid+i*16;const unsigned occupant=m.b(cell+12);
+        if(occupant<0x14||occupant>=0xff||occupant==0x15||occupant==0x1c||occupant==0x1d||(weapon==0&&occupant==0x17))continue;
+        if(m.b(table+m.b(cell+4)*40u+0x19)&1)continue;
+        const double ox=double(i%width)*512+256-offsetX,oz=double(i/width)*512+256-offsetZ,dx=ox-position[0],dz=oz-position[2],depth=-dx*sn+dz*cs,right=-(dx*cs+dz*sn);
+        if(depth<64||depth>=5100||depth>=best||std::abs(right)>256+depth*.08)continue;
+        const double length=std::hypot(dx,dz),back=std::min(320.,length);   // sight stops short: the object's own cell may count as wall
+        if(!clearSegment(0,position[0]+offsetX,position[2]+offsetZ,int(ox-dx/length*back)+offsetX,int(oz-dz/length*back)+offsetZ,false))continue;
+        best=depth;const double centre=m.b(cell+11)*32.+(occupant==0x19?512:256),rise=centre-(position[1]+672.0);
+        pitch=int(std::lround(std::atan2(rise,depth)*4096/6.283185307179586));}
+    return std::clamp(pitch,-700,700);
+}
 bool ExplorerEnemies::shoot(const Vec3s& position,int yaw,int pitch,double focal){
     if(fireCooldown||!health())return false;fireCooldown=6;++shots;m.w(0xa0adc,20);double best=1e9;unsigned selected=0;double angle=yaw*6.283185307179586/4096,cs=std::cos(angle),sn=std::sin(angle);
     for(auto e:active()){if(e==perchedQueen||m.s(e+0x58)<=0||m.b(e+0x6f)>=7)continue;double dx=m.s(e)-position[0],dz=m.s(e+4)-position[2],depth=-dx*sn+dz*cs,right=-(dx*cs+dz*sn);if(depth<16||depth>=best)continue;double aimY=position[1]+768+std::tan(pitch*6.283185307179586/4096)*depth;int height=std::max(256,m.s(e+10));if(std::abs(right)>std::max(200.0,depth*8/focal)||aimY<m.s(e+2)-64||aimY>m.s(e+2)+height+64)continue;
@@ -511,11 +535,24 @@ const ExplorerSprite& ExplorerEnemies::sprite(unsigned e){
         return empty;
     }
 }
+std::vector<const ExplorerSprite*> ExplorerEnemies::levelFrames(){
+    std::vector<const ExplorerSprite*> out;std::set<unsigned> tables;
+    for(auto e:active()){auto kind=m.b(e+0x74);if(kind<1||kind>14)continue;
+        for(auto table:{m.d(e+0x7c),0x9c324u,0x9c37cu}){auto k=table==0x9c324?8u:table==0x9c37c?9u:unsigned(kind);if(!table||!tables.insert(table^(k<<24)).second)continue;
+            for(unsigned j=0;j<64;++j){auto entry=table+j*8;auto group=m.d(entry),program=m.d(entry+4);if(!group||!program||group>=0x1000000||program>=0x1000000)break;
+                unsigned count=program>group&&(program-group)%12==0?std::min(256u,(program-group)/12):1;
+                for(unsigned i=0;i<count;++i){try{auto& s=frameSprite(k,group,program,group+i*12);if(s.width)out.push_back(&s);}catch(const std::exception&){}}}}}
+    return out;
+}
 const ExplorerSprite& ExplorerEnemies::frameSprite(unsigned kind,unsigned group,unsigned program,unsigned frame){
     auto key=frame^(kind<<24);if(sprites.contains(key))return sprites.at(key);const char* bundle=kind==2&&(group==m.d(0x9c284)||group==m.d(0x9c28c))?"FINGERS":names[kind];loadBundle(bundle);auto& sections=bundles.at(bundle);unsigned section=0;
     auto groupKey=group^(unsigned(kind)<<24);if(sectionForGroup.contains(groupKey))section=sectionForGroup.at(groupKey);else{
         bool found=false;unsigned count=program>group&&(program-group)%12==0?std::min(1024u,(program-group)/12):1;
-        for(unsigned candidate=0;candidate<sections.size();++candidate){bool raw=true;unsigned extent=0;for(unsigned i=0;i<count;++i){auto record=group+i*12;auto offset=m.d(record+8),size=m.w(record+4)*unsigned(m.w(record+6));if(!size||size>262144||offset>extent){raw=false;break;}extent=std::max(extent,offset+size);}raw=raw&&sections[candidate].size()>=extent&&sections[candidate].size()<=extent+3;if(raw){section=candidate;found=true;rawForGroup[groupKey]=true;break;}bool matches=true;for(unsigned i=0;i<count;++i){auto record=group+i*12;unsigned size=m.w(record+4)*unsigned(m.w(record+6));if(!size||size>262144){matches=false;break;}try{decode(sections[candidate],m.d(record+8),size);}catch(const std::exception&){matches=false;break;}}if(matches){section=candidate;found=true;break;}}
+        // First the section every frame decodes from (RLE, or a frame stored raw at the section's very end); only if none
+        // does, a section holding the whole group as raw pixels. Raw first matched the egg's burst and a Bambi death to their
+        // compressed sections (their last frame ends exactly at the section's end) and drew the compressed bytes as noise.
+        for(unsigned candidate=0;candidate<sections.size()&&!found;++candidate){bool matches=true;for(unsigned i=0;i<count;++i){auto record=group+i*12;unsigned size=m.w(record+4)*unsigned(m.w(record+6));if(!size||size>262144){matches=false;break;}try{decode(sections[candidate],m.d(record+8),size);}catch(const std::exception&){matches=false;break;}}if(matches){section=candidate;found=true;}}
+        for(unsigned candidate=0;candidate<sections.size()&&!found;++candidate){bool raw=true;unsigned extent=0;for(unsigned i=0;i<count;++i){auto record=group+i*12;auto offset=m.d(record+8),size=m.w(record+4)*unsigned(m.w(record+6));if(!size||size>262144||offset>extent){raw=false;break;}extent=std::max(extent,offset+size);}raw=raw&&sections[candidate].size()>=extent&&sections[candidate].size()<=extent+3;if(raw){section=candidate;found=true;rawForGroup[groupKey]=true;}}
         if(!found)throw std::runtime_error("Cannot match original sprite frames to "+std::string(names[kind])+" group="+std::to_string(group)+" program="+std::to_string(program)+" frame="+std::to_string(frame));sectionForGroup[groupKey]=section;
     }
     ExplorerSprite result;result.width=m.w(frame+4);result.height=m.w(frame+6);if(!result.width||!result.height||result.width>2048||result.height>2048||result.width*result.height>262144)throw std::runtime_error("PS1 sprite dimensions exceed limits");result.left=m.s(frame);result.top=m.s(frame+2);std::vector<unsigned char> pixels;try{if(rawForGroup[groupKey]){auto offset=m.d(frame+8);auto size=result.width*result.height;if(offset>sections[section].size()||size>sections[section].size()-offset)throw std::runtime_error("Raw sprite frame outside section");pixels={sections[section].begin()+offset,sections[section].begin()+offset+size};}else pixels=decode(sections[section],m.d(frame+8),result.width*result.height);}catch(const std::exception& ex){throw std::runtime_error(std::string(ex.what())+" kind="+std::to_string(kind)+" group="+std::to_string(group)+" program="+std::to_string(program)+" frame="+std::to_string(frame)+" section="+std::to_string(section));}result.pixels.resize(pixels.size());
@@ -729,6 +766,14 @@ void ExplorerEnemies::tickProjectiles(){
  }if(health()<beforeHazardHealth||m.w(0xa0aba)<beforeHazardArmor)++hazardHits;
  for(unsigned i=0;i<list.size();++i)if(m.s(list[i]+0x58)<hp[i]){++hits;if(hp[i]>0&&m.s(list[i]+0x58)<=0)++kills;}
 }
+std::vector<unsigned> ExplorerEnemies::smartGunTargets(int yaw){
+ std::vector<unsigned> targets;
+ for(auto e:active()){if(e==perchedQueen)continue;int difference=((yaw-m.s(e+0x54)+2048)&4095)-2048;
+  if(m.b(e+0x74)<15&&m.b(e+0x6f)<6&&m.d(e+0x60)<5100&&std::abs(difference)<=128&&m.s(e+0x58)>0)targets.push_back(e);}
+ std::stable_sort(targets.begin(),targets.end(),[&](unsigned a,unsigned b){return m.w(a+0x60)<m.w(b+0x60);});
+ if(targets.size()>3)targets.resize(3);
+ return targets;
+}
 bool ExplorerEnemies::fireWeapon(const Vec3s& position,int yaw,int pitch,unsigned weapon,short movement){
  std::vector<unsigned> existingProjectiles;for(auto p=m.d(0x236300);p;p=m.d(p+36))existingProjectiles.push_back(p);
  constexpr unsigned ammunition[]={0xa0abe,0xa0ac2,0xa0ac4,0xa0acc,0xa0aca};if(weapon>=5||!health()||!m.w(ammunition[weapon]))return false;
@@ -798,4 +843,28 @@ bool ExplorerEnemies::throwGrenade(const Vec3s& position,int yaw,int pitch,bool 
      if(survivalMovement)++shots;
      if(!(m.b(0x94b9c)&32)){m.w(ammo,m.w(ammo)-1);++ammoUsed;}
  }m.w(0xa0adc,640);if(sound)sound(pulse?8:9,0);return true;
+}
+
+// Save states: everything the enemy side keeps beside the game's memory (the sprite cache is rebuilt as they draw).
+void ExplorerEnemies::saveState(trilogy::coop::Writer& w)const{
+ namespace s=explorer_state;
+ w.pod(squadAttacksAbsorbed);w.list(squadRounds);w.pod(squadShots);w.pod(ammoUsed);w.pod(accurateShots);w.pod(flameKills);
+ w.pod(shots);w.pod(hits);w.pod(kills);w.pod(movingTicks);w.pod(attackTicks);w.pod(ledgeLeaps);w.pod(acidHits);
+ w.pod(ventEmissions);w.pod(hazardHits);w.pod(ventsDisabled);w.pod(attachments);w.pod(completedAttachments);
+ s::map(w,effects);s::map(w,squadHealth);s::map(w,squadCooldown);s::map(w,squadFiring);s::map(w,squadHurt);s::map(w,squadChoice);
+ s::map(w,squadRetarget);s::set(w,squadDowned);s::map(w,squadLast);s::map(w,squadStuck);w.pod(squadVictim);w.pod(ticks);w.pod(fireCooldown);
+ s::map(w,ventOriginCells);w.pod(perchedQueen);s::map(w,survivalShotProjectiles);s::set(w,survivalShotsHit);w.pod(survivalShotSerial);
+ {std::vector<std::array<unsigned,2>> blasts;for(auto& [a,b]:pendingChainBlasts)blasts.push_back({a,b});w.list(blasts);}w.pod(stalledTicks);w.pod(attachmentEntity);w.pod(attachmentScreenY);w.pod(attachmentPrograms);
+}
+void ExplorerEnemies::loadState(trilogy::coop::Reader& r){
+ namespace s=explorer_state;
+ squadAttacksAbsorbed=r.pod<unsigned>();squadRounds=r.list<SquadRound>(s::Limit);squadShots=r.pod<unsigned>();ammoUsed=r.pod<unsigned>();accurateShots=r.pod<unsigned>();flameKills=r.pod<unsigned>();
+ shots=r.pod<unsigned>();hits=r.pod<unsigned>();kills=r.pod<unsigned>();movingTicks=r.pod<unsigned>();attackTicks=r.pod<unsigned>();ledgeLeaps=r.pod<unsigned>();acidHits=r.pod<unsigned>();
+ ventEmissions=r.pod<unsigned>();hazardHits=r.pod<unsigned>();ventsDisabled=r.pod<unsigned>();attachments=r.pod<unsigned>();completedAttachments=r.pod<unsigned>();
+ effects=s::map<unsigned,unsigned>(r);squadHealth=s::map<unsigned,unsigned>(r);squadCooldown=s::map<unsigned,unsigned>(r);squadFiring=s::map<unsigned,unsigned>(r);
+ squadHurt=s::map<unsigned,unsigned>(r);squadChoice=s::map<unsigned,unsigned>(r);squadRetarget=s::map<unsigned,unsigned>(r);squadDowned=s::set<unsigned>(r);
+ squadLast=s::map<unsigned,std::array<int,2>>(r);squadStuck=s::map<unsigned,unsigned>(r);squadVictim=r.pod<unsigned>();ticks=r.pod<unsigned>();fireCooldown=r.pod<unsigned>();
+ ventOriginCells=s::map<unsigned,unsigned>(r);perchedQueen=r.pod<unsigned>();survivalShotProjectiles=s::map<unsigned,unsigned>(r);survivalShotsHit=s::set<unsigned>(r);
+ survivalShotSerial=r.pod<unsigned>();pendingChainBlasts.clear();for(auto& blast:r.list<std::array<unsigned,2>>(s::Limit))pendingChainBlasts.push_back({blast[0],blast[1]});stalledTicks=r.pod<std::array<unsigned char,128>>();
+ attachmentEntity=r.pod<unsigned>();attachmentScreenY=r.pod<int>();attachmentPrograms=r.pod<std::array<unsigned,2>>();sprites.clear();
 }

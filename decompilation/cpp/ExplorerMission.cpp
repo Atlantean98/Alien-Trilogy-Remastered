@@ -1,4 +1,5 @@
 #include "ExplorerMission.h"
+#include "ExplorerLanguage.h"
 #include <fstream>
 #include <algorithm>
 #include <sstream>
@@ -17,6 +18,12 @@ void ExplorerMission::load(PlayerControlMemory memory,const std::filesystem::pat
    {std::string marked=line;for(size_t at=0;(at=marked.find("&0"))!=std::string::npos;)marked.replace(at,2,"\x02");for(size_t at=0;(at=marked.find("&1"))!=std::string::npos;)marked.replace(at,2,"\x01");markup.append(marked.begin(),marked.end());markup+='\n';}
    for(size_t at=0;(at=line.find("&0"))!=std::string::npos;)line.erase(at,2);for(size_t at=0;(at=line.find("&1"))!=std::string::npos;)line.erase(at,2);
    text.append(line.begin(),line.end());text+='\n';
+ }
+ // A language pack's own briefing for this mission (ExplorerLanguage): its title and lines, with the same colour marks.
+ if(auto translated=ExplorerLanguage::current().mission(std::wstring(wanted.begin(),wanted.end()))){
+  if(!translated->title.empty())title=translated->title;text.clear();markup.clear();
+  for(auto line:translated->lines){if(line==L"#")line.clear();auto marked=line;for(size_t at=0;(at=marked.find(L"&0"))!=std::wstring::npos;)marked.replace(at,2,L"\x02");for(size_t at=0;(at=marked.find(L"&1"))!=std::wstring::npos;)marked.replace(at,2,L"\x01");markup+=marked+L"\n";
+   for(size_t at=0;(at=line.find(L"&0"))!=std::wstring::npos;)line.erase(at,2);for(size_t at=0;(at=line.find(L"&1"))!=std::wstring::npos;)line.erase(at,2);text+=line+L"\n";}
  }
  std::string chapter=code[0]=='2'?"PRISHOLD":code[0]=='3'?"BONESHIP":"COLONY";
  if(!explorerPs1Image(root,chapter,backgroundWidth,backgroundHeight,background))

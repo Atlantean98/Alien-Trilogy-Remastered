@@ -18,6 +18,10 @@ You don't need to build anything to play:
 The release's `README.md` covers the requirements, the optional FFmpeg step for the cinematics, controls and
 troubleshooting. No game files are included in the release or in this repository.
 
+**On Linux or the Steam Deck?** There's no native Linux version yet (it's planned once the Windows version is
+finished), but the Windows version runs well through Proton GE. The release's `README.md` has a *Playing on Linux*
+section with the steps.
+
 To build it yourself instead, see [Getting started](#getting-started) below.
 
 ## A note from me

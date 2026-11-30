@@ -3,12 +3,14 @@
 #include <functional>
 #include <string>
 #include <vector>
+namespace trilogy::coop {struct Writer;struct Reader;}
 class ExplorerPickups {
 public:
     struct QueuedMessage {std::wstring text;unsigned length{},age{};};
     const std::vector<QueuedMessage>& networkMessages()const{return messages;}
     void networkMessages(const std::vector<QueuedMessage>&);
     void load(trilogy::original::PlayerControlMemory);
+    void saveState(trilogy::coop::Writer&)const;void loadState(trilogy::coop::Reader&);   // save states (ExplorerSaveState.h)
     void clear();
     std::wstring tick(int x,int y,int z);
     void trigger(unsigned delta,unsigned index);

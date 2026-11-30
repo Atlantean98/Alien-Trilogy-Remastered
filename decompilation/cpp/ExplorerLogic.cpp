@@ -1,3 +1,4 @@
+#include "ExplorerSaveState.h"
 #include "ExplorerLogic.h"
 #include "DoorRuntime.h"
 #include "PickupRuntime.h"
@@ -148,4 +149,16 @@ unsigned ExplorerLogic::panelAction(PlayerControlMemory m,unsigned index)const{
     for(unsigned i=1;i<actionCount;++i)if((m.b(actions+i*4)&1)&&has(m,i,4,index))return i;
     for(unsigned i=1;i<actionCount;++i){auto pc=m.b(actions+i*4+1);if(pc<commandCount&&m.b(commands+pc*4)==4&&m.b(commands+pc*4+3)==index)return i;}
     for(unsigned i=1;i<actionCount;++i)if(has(m,i,4,index))return i;return 0;
+}
+
+void ExplorerLogic::saveState(trilogy::coop::Writer& w)const{
+ namespace s=explorer_state;
+ w.list(lifts);w.list(panels);s::text(w,message);w.pod(unsupported);w.pod(activated);w.pod(collected);w.pod(rearmGoopPanels);
+ w.pod(actions);w.pod(commands);w.pod(actionCount);w.pod(commandCount);w.pod(lastAction);w.list(enabled);s::bits(w,powered);s::bits(w,counted);w.list(armed);
+}
+void ExplorerLogic::loadState(trilogy::coop::Reader& r){
+ namespace s=explorer_state;
+ lifts=r.list<ExplorerLift>(s::Limit);panels=r.list<ExplorerPanel>(s::Limit);message=s::text(r);unsupported=r.pod<unsigned>();activated=r.pod<unsigned>();collected=r.pod<unsigned>();
+ rearmGoopPanels=r.pod<bool>();actions=r.pod<unsigned>();commands=r.pod<unsigned>();actionCount=r.pod<unsigned>();commandCount=r.pod<unsigned>();lastAction=r.pod<unsigned>();
+ enabled=r.list<unsigned>(s::Limit);powered=s::bits(r);counted=s::bits(r);armed=r.list<unsigned>(s::Limit);
 }

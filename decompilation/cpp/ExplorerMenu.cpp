@@ -1,6 +1,8 @@
 #include <string_view>
 #include "ExplorerDisplay.h"
 #include "ExplorerMenu.h"
+#include "ExplorerLanguage.h"
+#include "ExplorerSaveState.h"
 #include "ExplorerVersion.h"
 #include "ExplorerSurvivalState.h"
 #include "ExplorerCheckpoint.h"
@@ -9,15 +11,19 @@
 #include <sstream>
 #include <algorithm>
 #include <cmath>
-namespace {const wchar_t* Difficulty[]={L"Acid Reign",L"Raging Terror",L"Xenomania"};const wchar_t* PadActions[]={L"Fire",L"Grenade / secondary fire",L"Use",L"Next weapon",L"Previous weapon",L"Sprint",L"Objectives",L"Auto mapper",L"Pause"};const wchar_t* Actions[]={L"Forward",L"Backward",L"Strafe left",L"Strafe right",L"Fire",L"Use",L"Next weapon",L"Objectives",L"Restart",L"Sprint",L"Grenade / secondary fire"};}
+namespace {const wchar_t* Difficulty[]={L"Acid Reign",L"Raging Terror",L"Xenomania"};const wchar_t* PadActions[]={L"Fire",L"Grenade / secondary fire",L"Use",L"Next weapon",L"Previous weapon",L"Sprint",L"Objectives",L"Auto mapper",L"Pause",L"Look (hold)",L"Reload"};const wchar_t* Actions[]={L"Forward",L"Backward",L"Strafe left",L"Strafe right",L"Fire",L"Use",L"Next weapon",L"Objectives",L"Restart",L"Sprint",L"Grenade / secondary fire",L"Look (hold)",L"Reload"};}
 void ExplorerMenu::load(const std::filesystem::path& path,const std::filesystem::path& settingsRoot){assets=path;root=settingsRoot.empty()?path:settingsRoot;isolationPlaytest=bool(std::ifstream(root/"decompilation/user/isolation-playtest.txt"));refreshMonitors();refreshContinue();originalFont.load(path);originalModels.load(path);ExplorerTextures art;art.load(assets/"GameData/PS1/CD/GFX/LOGOSGFX.BND");for(unsigned image=0;image<2;++image){auto a=art.rect(image*2),b=art.rect(image*2+1);if(!a||!b||a->height!=b->height)throw std::runtime_error("Original menu image is incomplete");auto& out=images[image];unsigned aw=a->width-1,bw=b->width-1;out.width=aw+bw;out.height=a->height-1;out.pixels.resize(out.width*out.height);for(unsigned y=0;y<out.height;++y)for(unsigned x=0;x<out.width;++x)out.pixels[y*out.width+x]=x<aw?art.pixel(a->page,a->x+x,a->y+y):art.pixel(b->page,b->x+x-aw,b->y+y);}
  resultsImage=images[1];explorerPs1Image(assets,"BACKDROP",resultsImage.width,resultsImage.height,resultsImage.pixels);for(auto& pixel:resultsImage.pixels)pixel=(pixel&0xff000000u)|(((pixel>>16&255)*3/8)<<16)|(((pixel>>8&255)*3/8)<<8)|((pixel&255)*3/8);
- std::ifstream f(root/"decompilation/user/settings.cfg");std::string key;unsigned value;while(f>>key){if(key=="monitorDevice"){f>>monitorDevice;continue;}if(!(f>>value))break;if(key=="difficulty")difficulty=std::min(2u,value);else if(key=="performanceDisplay")performanceDisplay=value!=0;else if(key=="headphoneAudio")headphoneAudio=value!=0;else if(key=="textureFiltering")textureFiltering=std::min(value,1u);else if(key=="msaa"){if(value==0||value==2||value==4||value==8)antialiasing=value;}else if(key=="fps"){if(value==0||value==30||value==60||value==120||value==144||value==175)frameLimit=value;}else if(key=="vsync")vsync=value!=0;else if(key=="controller")controllerEnabled=value!=0;else if(key=="padSensitivity"){controllerSensitivity=std::clamp(value,1u,10u);controllerSensitivityY=controllerSensitivity;}else if(key=="padSensitivityY")controllerSensitivityY=std::clamp(value,1u,10u);else if(key=="padVibration")controllerVibration=std::min(100u,value);else if(key.starts_with("padBind")){auto text=key.substr(7);if(!text.empty()&&text.find_first_not_of("0123456789")==std::string::npos){unsigned index=unsigned(std::stoul(text));if(index<controllerBindings.size()&&(value<26||value==32||value==33))controllerBindings[index]=value;}}else if(key=="padDeadzone")controllerDeadzone=std::clamp(value,5u,40u);else if(key=="padInvert")controllerInvert=value!=0;else if(key=="sensitivity")sensitivity=std::clamp(value,1u,10u);else if(key=="sfx")sfx=std::min(100u,value);else if(key=="music")music=std::min(100u,value);else if(key=="fullscreen")displayMode=value?Borderless:Windowed;else if(key=="display_mode")displayMode=std::min(value,2u);else if(key=="sway")sway=value!=0;else if(key=="invert")invert=value!=0;else if(key=="resolution")resolution=std::min(unsigned(ExplorerResolutions.size()-1),value);else if(key=="aspect")aspect=std::min(unsigned(ExplorerAspects.size()-1),value);else if(key=="fov")fov=std::clamp(value,50u,110u);else if(key=="renderer")renderer=std::min(3u,value);else if(key=="quality")renderQuality=std::min(1u,value);else if(key.starts_with("key")){auto i=std::stoi(key.substr(3));if(i>6)--i;else if(i==6)continue;if(i>=0&&i<int(bindings.size())&&value>0&&value<256)bindings[i]=value;}}
+ std::ifstream f(root/"decompilation/user/settings.cfg");std::string key;unsigned value;bool savedReloadKey=false;std::string language="en";while(f>>key){if(key=="monitorDevice"){f>>monitorDevice;continue;}if(key=="language"){f>>language;continue;}if(!(f>>value))break;if(key=="difficulty")difficulty=std::min(2u,value);else if(key=="performanceDisplay")performanceDisplay=value!=0;else if(key=="crosshair")crosshair=std::min(2u,value);else if(key=="damageFlash")damageFlash=value!=0;else if(key=="brightness")brightness=std::clamp(value,1u,9u);else if(key=="hdTextures")hdTextures=value!=0;else if(key=="saveAnywhere")saveAnywhere=value!=0;else if(key=="freeLook")freeLook=value!=0;else if(key=="recordReplays")recordReplays=value!=0;else if(key=="originalWeaponSwitch")originalWeaponSwitch=value!=0;else if(key=="levelFades")levelFades=value!=0;else if(key=="headphoneAudio")headphoneAudio=value!=0;else if(key=="textureFiltering")textureFiltering=std::min(value,1u);else if(key=="msaa"){if(value==0||value==2||value==4||value==8)antialiasing=value;}else if(key=="fps"){if(value==0||value==30||value==60||value==120||value==144||value==175)frameLimit=value;}else if(key=="vsync")vsync=value!=0;else if(key=="controller")controllerEnabled=value!=0;else if(key=="padSensitivity"){controllerSensitivity=std::clamp(value,1u,10u);controllerSensitivityY=controllerSensitivity;}else if(key=="padSensitivityY")controllerSensitivityY=std::clamp(value,1u,10u);else if(key=="padVibration")controllerVibration=std::min(100u,value);else if(key=="hitVibration")hitVibration=std::min(2u,value);else if(key.starts_with("padBind")){auto text=key.substr(7);if(!text.empty()&&text.find_first_not_of("0123456789")==std::string::npos){unsigned index=unsigned(std::stoul(text));if(index<controllerBindings.size()&&(value<26||value==32||value==33))controllerBindings[index]=value;}}else if(key=="padDeadzone")controllerDeadzone=std::clamp(value,5u,40u);else if(key=="padInvert")controllerInvert=value!=0;else if(key=="sensitivity")sensitivity=std::clamp(value,1u,10u);else if(key=="sfx")sfx=std::min(100u,value);else if(key=="music")music=std::min(100u,value);else if(key=="fullscreen")displayMode=value?Borderless:Windowed;else if(key=="display_mode")displayMode=std::min(value,2u);else if(key=="sway")sway=value!=0;else if(key=="invert")invert=value!=0;else if(key=="resolution")resolution=std::min(unsigned(ExplorerResolutions.size()-1),value);else if(key=="aspect")aspect=std::min(unsigned(ExplorerAspects.size()-1),value);else if(key=="fov")fov=std::clamp(value,50u,110u);else if(key=="renderer")renderer=std::min(3u,value);else if(key=="quality")renderQuality=std::min(1u,value);else if(key.starts_with("key")){auto i=std::stoi(key.substr(3));if(i>6)--i;else if(i==6)continue;if(i>=0&&i<int(bindings.size())&&value>0&&value<256){bindings[i]=value;savedReloadKey|=i==12;}}}
+ // Settings saved before Reload existed: Restart on R would now clash with Reload, so it takes its new default (Backspace).
+ // Anything the player remapped elsewhere stays as it is.
+ if(!savedReloadKey&&bindings[8]=='R')bindings[8]=VK_BACK;
+ ExplorerLanguage::current().scan(assets);ExplorerLanguage::current().select(std::wstring(language.begin(),language.end()));
 }
-void ExplorerMenu::persist()const{auto dir=root/"decompilation/user";std::filesystem::create_directories(dir);std::ofstream f(dir/"settings.cfg",std::ios::trunc);if(!f)throw std::runtime_error("Cannot save menu settings");f<<"difficulty "<<difficulty<<"\nsensitivity "<<sensitivity<<"\nsfx "<<sfx<<"\nmusic "<<music<<"\ndisplay_mode "<<displayMode<<"\ninvert "<<invert<<"\nresolution "<<resolution<<"\nsway "<<sway<<"\nquality "<<renderQuality<<"\nrenderer "<<renderer<<"\nfov "<<fov<<"\naspect "<<aspect<<"\n";f<<"performanceDisplay "<<performanceDisplay<<"\n";f<<"headphoneAudio "<<headphoneAudio<<"\n";f<<"textureFiltering "<<textureFiltering<<"\n";f<<"msaa "<<antialiasing<<"\n";f<<"fps "<<frameLimit<<"\nvsync "<<vsync<<"\ncontroller "<<controllerEnabled<<"\npadSensitivity "<<controllerSensitivity<<"\npadDeadzone "<<controllerDeadzone<<"\npadInvert "<<controllerInvert<<"\n";f<<"padSensitivityY "<<controllerSensitivityY<<"\npadVibration "<<controllerVibration<<"\n";for(unsigned i=0;i<controllerBindings.size();++i)f<<"padBind"<<i<<" "<<controllerBindings[i]<<"\n";for(unsigned i=0;i<bindings.size();++i)f<<"key"<<(i>=6?i+1:i)<<" "<<bindings[i]<<"\n";if(!monitorDevice.empty())f<<"monitorDevice "<<monitorDevice<<"\n";}
-void ExplorerMenu::defaults(){controllerEnabled=true;controllerSensitivity=controllerSensitivityY=3;controllerVibration=70;controllerBindings=ExplorerController::DefaultBindings;controllerDeadzone=18;controllerInvert=false;sensitivity=3;invert=false;bindings={'W','S','A','D',VK_SPACE,'E','Q','B','R',VK_SHIFT,VK_RBUTTON};}
+void ExplorerMenu::persist()const{auto dir=root/"decompilation/user";std::filesystem::create_directories(dir);std::ofstream f(dir/"settings.cfg",std::ios::trunc);if(!f)throw std::runtime_error("Cannot save menu settings");f<<"difficulty "<<difficulty<<"\nsensitivity "<<sensitivity<<"\nsfx "<<sfx<<"\nmusic "<<music<<"\ndisplay_mode "<<displayMode<<"\ninvert "<<invert<<"\nresolution "<<resolution<<"\nsway "<<sway<<"\nquality "<<renderQuality<<"\nrenderer "<<renderer<<"\nfov "<<fov<<"\naspect "<<aspect<<"\n";f<<"performanceDisplay "<<performanceDisplay<<"\n";f<<"crosshair "<<crosshair<<"\n";f<<"damageFlash "<<damageFlash<<"\n";f<<"brightness "<<brightness<<"\n";f<<"hdTextures "<<hdTextures<<"\n";f<<"saveAnywhere "<<saveAnywhere<<"\n";f<<"freeLook "<<freeLook<<"\n";f<<"recordReplays "<<recordReplays<<"\n";f<<"originalWeaponSwitch "<<originalWeaponSwitch<<"\n";f<<"levelFades "<<levelFades<<"\n";{std::string language;for(auto c:ExplorerLanguage::current().code())language+=char(c);f<<"language "<<language<<"\n";}f<<"headphoneAudio "<<headphoneAudio<<"\n";f<<"textureFiltering "<<textureFiltering<<"\n";f<<"msaa "<<antialiasing<<"\n";f<<"fps "<<frameLimit<<"\nvsync "<<vsync<<"\ncontroller "<<controllerEnabled<<"\npadSensitivity "<<controllerSensitivity<<"\npadDeadzone "<<controllerDeadzone<<"\npadInvert "<<controllerInvert<<"\n";f<<"padSensitivityY "<<controllerSensitivityY<<"\npadVibration "<<controllerVibration<<"\nhitVibration "<<hitVibration<<"\n";for(unsigned i=0;i<controllerBindings.size();++i)f<<"padBind"<<i<<" "<<controllerBindings[i]<<"\n";for(unsigned i=0;i<bindings.size();++i)f<<"key"<<(i>=6?i+1:i)<<" "<<bindings[i]<<"\n";if(!monitorDevice.empty())f<<"monitorDevice "<<monitorDevice<<"\n";}
+void ExplorerMenu::defaults(){controllerEnabled=true;controllerSensitivity=controllerSensitivityY=3;controllerVibration=70;controllerBindings=ExplorerController::DefaultBindings;controllerDeadzone=18;controllerInvert=false;sensitivity=3;invert=false;bindings={'W','S','A','D',VK_SPACE,'E','Q','B',VK_BACK,VK_SHIFT,VK_RBUTTON,'C','R'};}
 void ExplorerMenu::show(bool running){refreshContinue();controllerListening=-1;open=true;hasGame=running;page="main";selection=0;listening=-1;history.clear();message.clear();}
-void ExplorerMenu::showResults(const std::array<unsigned,3>& values,bool passed,unsigned required){assessmentPassed=passed;assessmentRequired=required;show(true);page="results";resultPercent=values;for(auto& value:resultPercent)value=std::min(value,100u);resultsStarted=GetTickCount64();resultsRevealed=false;}
+void ExplorerMenu::showResults(const std::array<unsigned,3>& values,bool passed,unsigned required){progressSaved=false;assessmentPassed=passed;assessmentRequired=required;show(true);page="results";resultPercent=values;for(auto& value:resultPercent)value=std::min(value,100u);resultsStarted=GetTickCount64();resultsRevealed=false;}
 bool ExplorerMenu::resultsReady()const{return resultsRevealed||GetTickCount64()-resultsStarted>=4500;}
 void ExplorerMenu::pauseGame(){show(true);page=coopSession?"coop-pause":"pause";}
 void ExplorerMenu::enter(const std::string& name){history.push_back({page,selection});page=name;selection=0;message.clear();}
@@ -146,6 +152,16 @@ void ExplorerMenu::refreshReplays(){
     std::sort(replayFiles.rbegin(),replayFiles.rend());
     replayIndex=0;
 }
+// Deletes the replay on show (or all of them) and its in-progress twin; screenshots taken from it stay.
+void ExplorerMenu::deleteReplay(bool all){
+    std::error_code error;unsigned removed=0;
+    if(all){for(const auto& file:replayFiles)removed+=std::filesystem::remove(file,error);}
+    else if(replayIndex<replayFiles.size())removed+=std::filesystem::remove(replayFiles[replayIndex],error);
+    const unsigned keep=all?0:replayIndex;
+    refreshReplays();replayIndex=std::min(keep,replayFiles.empty()?0u:unsigned(replayFiles.size()-1));
+    if(page=="replays"&&replayFiles.empty())selection=0;
+    message=removed?(all?L"All replays deleted":L"Replay deleted"):L"The replay could not be deleted";
+}
 void ExplorerMenu::showStats(){
     survivalRuns=readSurvivalRuns(survivalHistoryPath());
     survivalRunIndex=unlockedAchievementIndex=0;
@@ -179,7 +195,9 @@ std::wstring ExplorerMenu::statsSummary()const{
 std::vector<std::wstring> ExplorerMenu::rows()const{
  if(page=="colony isolation")return exterminationSaved?std::vector<std::wstring>{L"Continue Extermination - Level "+(exterminationSaved==4?std::wstring(L"3: Queen's Lair"):std::to_wstring(exterminationSaved)),L"Play Extermination",L"Load Extermination",L"Back"}:std::vector<std::wstring>{L"Play Extermination",L"Load Extermination",L"Back"};
  if(page=="extermination load"||page=="extermination save")return {exterminationSlot(0),exterminationSlot(1),exterminationSlot(2),L"Back"};
- if(page=="replays")return replayFiles.empty()?std::vector<std::wstring>{L"Back"}:std::vector<std::wstring>{L"Watch Replay",L"Screenshots",L"Older Replay",L"Newer Replay",L"Back"};
+ if(page=="replays"){const std::wstring record=recordReplays?L"Record replays: On":L"Record replays: Off";
+  return replayFiles.empty()?std::vector<std::wstring>{record,L"Back"}:std::vector<std::wstring>{L"Watch Replay",L"Screenshots",L"Older Replay",L"Newer Replay",L"Delete Replay",L"Delete All Replays",record,L"Back"};}
+ if(page=="replay-delete"||page=="replays-delete-all")return {L"No",L"Yes"};
  if(page=="stats")return {L"Unlocked Achievements",L"All Achievements",L"Survival Run History",L"Back"};
  if(page=="unlocked achievements")return unlockedAchievements.empty()?std::vector<std::wstring>{L"Back"}:std::vector<std::wstring>{L"Previous achievement",L"Next achievement",L"Back"};
  if(page=="achievements")return {L"Previous achievement",L"Next achievement",L"Back"};
@@ -202,7 +220,9 @@ std::vector<std::wstring> ExplorerMenu::rows()const{
  if(page=="coop-scores")return {L"Back"};
  if(page=="coop-results"){if(coopFinished)return {L"Return to co-op lobby"};return {L"Continue",L"Scores",L"Disconnect"};}
  if(page=="pause"&&exterminationGame)return {L"9mm Pistol",L"Shotgun",L"Flamethrower",L"Pulse Rifle",L"Smart Gun",L"Batteries",L"Mission",L"Save Game",L"Load Game",L"Options",L"Exit to main menu",L"Exit Game"};
- if(page=="pause")return {L"9mm Pistol",L"Shotgun",L"Flamethrower",L"Pulse Rifle",L"Smart Gun",L"Batteries",L"Mission",L"Load Game",L"Options",L"Exit to main menu",L"Exit Game"};
+ if(page=="pause"){std::vector<std::wstring> r{L"9mm Pistol",L"Shotgun",L"Flamethrower",L"Pulse Rifle",L"Smart Gun",L"Batteries",L"Mission"};if(saveAnywhere&&stateAllowed){r.push_back(L"Save State");r.push_back(L"Load State");}r.insert(r.end(),{L"Load Game",L"Options",L"Exit to main menu",L"Exit Game"});return r;}
+ if(page=="state save"||page=="state load")return {stateSlot(0),stateSlot(1),stateSlot(2),L"Back"};
+ if(page=="unsaved")return {L"Save game",progressSaved?L"Continue game":L"Continue without saving"};
  if(page=="main"){
   std::vector<std::wstring> rows;
   if(hasGame||continueSlot>=0)rows.push_back(L"Continue");
@@ -217,14 +237,14 @@ std::vector<std::wstring> ExplorerMenu::rows()const{
  if(page=="cheats"&&coopSession)return {L"Cheats unavailable in co-op",L"Back"};
  if(page=="cheats")return {godMode?L"Player indestructible: On":L"Player indestructible: Off",infiniteAmmo?L"Unlimited ammunition: On":L"Unlimited ammunition: Off",L"Gimme weapons",L"Starting level: "+std::to_wstring(startLevel+1),L"Back"};
  if(page=="password")return {L"Enter",L"Back"};
- if(page=="options"&&cheatsUnlocked&&!coopSession){auto r=std::vector<std::wstring>{L"SFX and music",L"Controls",L"Difficulty",L"Camera Sway",L"Graphics",L"Credits",L"Cheats",L"Back"};return r;}
- if(page=="options")return {L"Volume",L"Controls",(difficultyLocked||coopSession)?L"Difficulty (Locked)":L"Difficulty",sway?L"Camera Sway: On":L"Camera Sway: Off",L"Graphics",L"Credits",L"Back"};
- if(page=="controller")return {controllerEnabled?L"Controller: On":L"Controller: Off",L"Horizontal sensitivity: "+std::to_wstring(controllerSensitivity),L"Vertical sensitivity: "+std::to_wstring(controllerSensitivityY),controllerInvert?L"Invert look: On":L"Invert look: Off",L"Stick deadzone: "+std::to_wstring(controllerDeadzone)+L"%",controllerVibration?L"Vibration: "+std::to_wstring(controllerVibration)+L"%":L"Vibration: Off",L"Remap buttons",L"Test vibration",L"Restore controller defaults",controllerName,L"Back"};
+ if(page=="options"&&cheatsUnlocked&&!coopSession){auto r=std::vector<std::wstring>{L"SFX and music",L"Controls",L"Difficulty",L"Camera Sway",L"Graphics",L"Credits",L"Language: "+ExplorerLanguage::current().name(),saveAnywhere?L"Save anywhere: On":L"Save anywhere: Off",freeLook?L"Free look: On":L"Free look: Off",originalWeaponSwitch?L"Weapon switch: Original":L"Weapon switch: Fast",levelFades?L"Level fades: On":L"Level fades: Off",L"Cheats",L"Back"};return r;}
+ if(page=="options")return {L"Volume",L"Controls",(difficultyLocked||coopSession)?L"Difficulty (Locked)":L"Difficulty",sway?L"Camera Sway: On":L"Camera Sway: Off",L"Graphics",L"Credits",L"Language: "+ExplorerLanguage::current().name(),saveAnywhere?L"Save anywhere: On":L"Save anywhere: Off",freeLook?L"Free look: On":L"Free look: Off",originalWeaponSwitch?L"Weapon switch: Original":L"Weapon switch: Fast",levelFades?L"Level fades: On":L"Level fades: Off",L"Back"};
+ if(page=="controller")return {controllerEnabled?L"Controller: On":L"Controller: Off",L"Horizontal sensitivity: "+std::to_wstring(controllerSensitivity),L"Vertical sensitivity: "+std::to_wstring(controllerSensitivityY),controllerInvert?L"Invert look: On":L"Invert look: Off",L"Stick deadzone: "+std::to_wstring(controllerDeadzone)+L"%",controllerVibration?L"Vibration: "+std::to_wstring(controllerVibration)+L"%":L"Vibration: Off",std::array{L"Hit vibration: Off",L"Hit vibration: Light",L"Hit vibration: Strong"}[hitVibration],L"Remap buttons",L"Test vibration",L"Restore controller defaults",controllerName,L"Back"};
  if(page=="controller-bindings"){std::vector<std::wstring> rows;for(unsigned i=0;i<controllerBindings.size();++i)rows.push_back(std::wstring(PadActions[i])+L": "+explorerButtonName(controllerBindings[i],playstationPrompts));rows.push_back(L"Restore default layout");rows.push_back(L"Back");return rows;}
  if(page=="volume")return {L"Sound Effects: "+std::to_wstring(sfx)+L"%",L"Disc Music: "+std::to_wstring(music)+L"%",headphoneAudio?L"Spatial audio: Headphones":L"Spatial audio: Stereo",L"Back"};
- if(page=="controls"){std::vector<std::wstring> r;for(unsigned i=0;i<bindings.size();++i)r.push_back(std::wstring(Actions[i])+L": "+keyName(bindings[i]));r.push_back(L"Mouse sensitivity: "+std::to_wstring(sensitivity));r.push_back(invert?L"Invert mouse: On":L"Invert mouse: Off");r.push_back(L"Restore defaults");r.push_back(L"Controller settings");r.push_back(L"Back");return r;}
+ if(page=="controls"){std::vector<std::wstring> r;for(unsigned row=0;row<bindingRows();++row){const unsigned i=bindingAt(row);r.push_back(std::wstring(Actions[i])+L": "+keyName(bindings[i]));}r.push_back(L"Mouse sensitivity: "+std::to_wstring(sensitivity));r.push_back(invert?L"Invert mouse: On":L"Invert mouse: Off");r.push_back(L"Restore defaults");r.push_back(L"Controller settings");r.push_back(L"Back");return r;}
  if(page=="difficulty"||page=="new-difficulty")return {Difficulty[0],Difficulty[1],Difficulty[2],L"Back"};
- if(page=="graphics"){return {std::array{L"Display: Windowed",L"Display: Borderless fullscreen",L"Display: Fullscreen"}[displayMode],std::wstring(L"Resolution: ")+ExplorerResolutions[resolution].label,renderQuality?L"Rendering: Full resolution":L"Rendering: Performance",std::wstring(L"Graphics API: ")+std::array<const wchar_t*,4>{L"DirectX 11",L"DirectX 12",L"Vulkan",L"Software"}[renderer],L"Field of view: "+std::to_wstring(fov)+L" degrees",std::wstring(L"Aspect ratio: ")+ExplorerAspects[aspect].label,frameLimit?L"Frame rate: "+std::to_wstring(frameLimit)+L" FPS":L"Frame rate: Unlimited",vsync?L"Vertical sync: On":L"Vertical sync: Off",renderer==3?L"Antialiasing: Off (GPU only)":antialiasing?L"Antialiasing: "+std::to_wstring(antialiasing)+L"x MSAA":L"Antialiasing: Off",L"Monitor: "+(monitors.empty()?std::wstring(L"Primary display"):monitors[explorerMonitorIndex(monitors,monitorDevice)].label),renderer==3?L"Texture filtering: Nearest (software)":textureFiltering?L"Texture filtering: Bilinear":L"Texture filtering: Nearest (original)",performanceDisplay?L"Performance display: On (F10)":L"Performance display: Off (F10)",L"Back"};}
+ if(page=="graphics"){return {std::array{L"Display: Windowed",L"Display: Borderless fullscreen",L"Display: Fullscreen"}[displayMode],std::wstring(L"Resolution: ")+ExplorerResolutions[resolution].label,renderQuality?L"Rendering: Full resolution":L"Rendering: Performance",std::wstring(L"Graphics API: ")+std::array<const wchar_t*,4>{L"DirectX 11",L"DirectX 12",L"Vulkan",L"Software"}[renderer],L"Field of view: "+std::to_wstring(fov)+L" degrees",std::wstring(L"Aspect ratio: ")+ExplorerAspects[aspect].label,frameLimit?L"Frame rate: "+std::to_wstring(frameLimit)+L" FPS":L"Frame rate: Unlimited",vsync?L"Vertical sync: On":L"Vertical sync: Off",renderer==3?L"Antialiasing: Off (GPU only)":antialiasing?L"Antialiasing: "+std::to_wstring(antialiasing)+L"x MSAA":L"Antialiasing: Off",L"Monitor: "+(monitors.empty()?std::wstring(L"Primary display"):monitors[explorerMonitorIndex(monitors,monitorDevice)].label),renderer==3?L"Texture filtering: Nearest (software)":textureFiltering?L"Texture filtering: Bilinear":L"Texture filtering: Nearest (original)",performanceDisplay?L"Performance display: On (F10)":L"Performance display: Off (F10)",std::array{L"Crosshair: Off",L"Crosshair: Static",L"Crosshair: Reactive"}[crosshair],damageFlash?L"Damage flash: On":L"Damage flash: Off",hdTextures?L"HD textures: On":L"HD textures: Off",L"Brightness: "+std::to_wstring(brightness)+(brightness==5?L" (original)":L""),L"Back"};}
  if(page=="load"||page=="save")return {slot(0),slot(1),slot(2),L"Back"};
  if(page=="confirm"||page=="new-confirm"||page=="restart-confirm")return {L"No",L"Yes"};return {L"Back"};
 }
@@ -242,18 +262,25 @@ std::wstring ExplorerMenu::optionDescription(std::wstring_view label)const{
  if(page=="pause"&&exterminationGame&&(label==L"Save Game"||label==L"Load Game"))return label==L"Save Game"?L"Save this Extermination level to one of Extermination's own slots.":L"Load a level from Extermination's own save slots.";
  if(label==L"Load Extermination")return L"Play an Extermination level from one of its three save slots.";
  if(label==L"Back")return page=="map"?L"Close the map and return to the game.":L"Return to the previous menu.";
- if(page=="controls"&&selection<bindings.size())return L"Choose a new keyboard or mouse input for this action.";
+ if(page=="controls"&&selection<bindingRows())return L"Choose a new keyboard or mouse input for this action.";
  if(page=="controller-bindings"&&selection<controllerBindings.size())return L"Assign a different controller input to this action.";
  if(page=="load")return L"Load campaign progress and equipment from this slot.";
  if(page=="save")return L"Save the next mission and your carried equipment to this slot.";
  if(page=="difficulty"&&(difficultyLocked||coopSession))return L"Difficulty stays locked for the current campaign.";
  if(page=="new-confirm")return selection?L"Replace the current mission and choose a difficulty for a new campaign.":L"Keep your current campaign.";
  if(page=="restart-confirm")return selection?L"Restart this mission from its entrance.":L"Keep playing from your current position.";
+ if(page=="replay-delete")return selection?L"Delete this replay for good. Its screenshots are kept.":L"Keep this replay.";
+ if(page=="replays-delete-all")return selection?L"Delete every replay for good. Screenshots are kept.":L"Keep your replays.";
  if(page=="confirm")return selection?L"Close the game. Progress since your last save will be lost.":L"Cancel and return to the previous screen.";
  if(page=="coop-results"&&label==L"Continue")return L"The host advances after a pass or retries a failed mission.";
  if(page=="coop"&&selection==2)return L"Paste the invitation code shared by the host.";
  if(page=="coop"&&selection==4)return L"Set the difficulty for the next hosted campaign.";
- if(page=="controller"&&selection==9)return L"Shows the currently detected controller.";
+ if(page=="controller"&&selection==10)return L"Shows the currently detected controller.";
+ if(page=="unsaved")return selection==0?L"Choose a slot for your mission progress and equipment.":progressSaved?L"Proceed to the next mission.":L"Your progress is not saved. Quitting before your next save loses this mission.";
+ if(page=="state save")return selection<3?L"Save the game exactly as it is now to this slot.":L"Return to the previous menu.";
+ if(page=="state load")return selection<3?L"Return to the moment saved in this slot.":L"Return to the previous menu.";
+ if(page=="pause"&&label==L"Save State")return L"Save the game exactly as it is now.";
+ if(page=="pause"&&label==L"Load State")return L"Return to a moment you saved.";
  if(page=="pause"&&selection<5)return L"Inspect this weapon and equip it if you own it.";
  if(auto shared=mainMenuDescription(label==L"Load Game"?L"Load":label==L"Exit Game"?L"Exit":label,continueCode);!shared.empty())return shared;
 
@@ -300,7 +327,7 @@ std::wstring ExplorerMenu::optionDescription(std::wstring_view label)const{
   {L"Controls",L"Set keyboard, mouse, and controller inputs."},
   {L"Difficulty (Locked)",L"Difficulty stays locked for the current campaign."},
   {L"Difficulty",L"Choose the default difficulty for a new campaign."},
-  {L"Camera Sway",L"Toggle camera movement while walking or running."},
+  {L"Camera Sway",L"Toggle camera and weapon movement while walking or running."},
   {L"Graphics",L"Set the display mode, rendering quality, and frame rate."},
   {L"Credits",L"Read the credits for Alien Trilogy: Remastered and the original game."},
   {L"Cheats unavailable in co-op",L"Cheats are disabled during online co-op."},
@@ -342,14 +369,26 @@ std::wstring ExplorerMenu::optionDescription(std::wstring_view label)const{
   {L"Monitor: ",L"Choose which monitor displays the game."},
   {L"Texture filtering: ",L"Choose sharp original pixels or smoother bilinear textures."},
   {L"Performance display: ",L"Show or hide FPS and frame time. You can also press F10."},
+  {L"Language: ",L"Choose the language the game is shown in. Language packs go in the languages folder."},
+  {L"Hit vibration: ",L"Rumble when you are hurt: Strong follows the damage, Light is a fixed short pulse."},
+  {L"Free look: ",L"Look up and down with the mouse or right stick. Off is the original: hold Look (hold) and use Forward/Back."},
+  {L"Weapon switch: ",L"Original lowers the gun out of view and raises the next one, as the original. Fast swaps at once."},
+  {L"Level fades: ",L"Fade in as a level starts, and turn round in the lift as it fades out at the exit. Off loads at once."},
+  {L"Record replays: ",L"Record each mission and Survival run to watch later from this page. Off saves disk space."},
+  {L"Save anywhere: ",L"Save and load the campaign at any moment from the pause menu (F5 saves, F8 loads). Off keeps the original saving."},
+  {L"Damage flash: ",L"Flash the edges of the screen red when you are hurt. Off keeps the original look."},
+  {L"Brightness: ",L"Make the levels lighter or darker. 5 is the original; the HUD stays as it is."},
+  {L"HD textures: ",L"Use ElectronicRave's HD texture pack, placed in the textures folder. Needs a GPU renderer. Off keeps the original textures."},
+  {L"Crosshair: ",L"Reactive: a crosshair for each weapon that opens as you fire and move and turns red on a target."},
  };
  for(const auto& [option,description]:descriptions)
   if(option.ends_with(L": ")?label.starts_with(option):label==option)return description;
- if(label.starts_with(L"Camera Sway: "))return L"Toggle camera movement while walking or running.";
+ if(label.starts_with(L"Camera Sway: "))return L"Toggle camera and weapon movement while walking or running.";
  return {};
 }
 ExplorerMenu::Command ExplorerMenu::key(unsigned key){
  if(controllerListening>=0){soundEvent=-1;if(key==VK_ESCAPE){controllerListening=-1;message.clear();}return None;}
+ if(page=="map"&&(key==VK_LEFT||key==VK_RIGHT)){soundEvent=-1;mapRotation=std::remainder(mapRotation+(key==VK_RIGHT?1:-1)*6.283185307179586/24,6.283185307179586);return None;}   // turn the map
  soundEvent=-1;auto oldPage=page;unsigned oldSelection=selection;bool binding=listening>=0;auto command=activate(key);
  if(key==VK_UP||key==VK_DOWN){if(selection!=oldSelection){soundEvent=0;if(page!="credits")message.clear();}}
  else if(key==VK_LEFT||key==VK_RIGHT){if(command==Apply||command==Display)soundEvent=0;}
@@ -364,7 +403,7 @@ ExplorerMenu::Command ExplorerMenu::activate(unsigned key){
  if(page=="password"){if(key==VK_BACK){if(!passwordText.empty())passwordText.pop_back();return None;}if(key==VK_ESCAPE){back();return None;}if(key==VK_RETURN){if(selection==1)back();else return LoadPassword;return None;}}
  if(coopSession&&!coopHost&&(page=="results"||page=="coop-results"||page=="coop-scores"))return None;
  if(page=="results"){if(!resultsReady())resultsRevealed=true;else{page=coopSession?"coop-results":"assessment";selection=0;message.clear();}return None;}
- if(listening>=0){if(key!=VK_ESCAPE){auto it=std::find(bindings.begin(),bindings.end(),key);if(it!=bindings.end())std::swap(*it,bindings[listening]);bindings[listening]=key;persist();}listening=-1;message.clear();return Apply;}
+ if(listening>=0){if(key!=VK_ESCAPE){auto it=std::find(bindings.begin(),bindings.end(),key);if(it!=bindings.end()&&it!=bindings.begin()+HiddenBinding)std::swap(*it,bindings[listening]);else if(it!=bindings.end())*it=0;bindings[listening]=key;persist();}listening=-1;message.clear();return Apply;}
  auto list=rows();if(page=="credits"&&(key==VK_UP||key==VK_DOWN)){if(key==VK_DOWN)++selection;else if(selection)--selection;return None;}if(key==VK_ESCAPE){if(page=="assessment"||page=="coop-results"||page=="coop-lobby")return None;back();return open?None:Resume;}if(key==VK_UP){selection=(selection+list.size()-1)%list.size();return None;}if(key==VK_DOWN){selection=(selection+1)%list.size();return None;}
  bool adjust=key==VK_LEFT||key==VK_RIGHT;int direction=key==VK_LEFT?-1:1;if(!adjust&&key!=VK_RETURN)return None;
  if(page=="coop"){if(selection==6){coopMode=(coopMode+3+direction)%3;return None;}if(selection==7){survivalArena=(survivalArena+3+direction)%3;return None;}if(selection==4){coopDifficulty=(coopDifficulty+3+direction)%3;return None;}if(adjust)return None;if(selection==0)return CoopHost;if(selection==2)return CoopPasteInvite;if(selection==3)return CoopJoin;if(selection==1||selection==5){coopEditing=selection==1?0:1;message=selection==1?L"Type the host IPv4 address. Enter to finish.":L"Type TCP port (1-65535). Enter to finish.";return None;}back();return None;}
@@ -374,10 +413,14 @@ ExplorerMenu::Command ExplorerMenu::activate(unsigned key){
  if(page=="cheats"&&selection==3){startLevel=(startLevel+35+direction)%35;return None;}
  if(page=="volume"&&selection==2){headphoneAudio=!headphoneAudio;persist();return Apply;}
  if(page=="volume"&&selection<2){auto& value=selection?music:sfx;value=unsigned(std::clamp(int(value)+direction*5,0,100));persist();return Apply;}
- if(page=="controls"){if(selection<bindings.size()&&!adjust){listening=int(selection);message=L"Press a key or mouse button. Esc cancels.";return None;}if(selection==bindings.size())sensitivity=unsigned(std::clamp(int(sensitivity)+direction,1,10));else if(selection==bindings.size()+1)invert=!invert;else if(selection==bindings.size()+2&&!adjust)defaults();else if(selection==bindings.size()+3&&!adjust){enter("controller");return None;}else if(selection==bindings.size()+4&&!adjust)back();persist();return Apply;}
- if(page=="controller"){if(selection==0)controllerEnabled=!controllerEnabled;else if(selection==1)controllerSensitivity=unsigned(std::clamp(int(controllerSensitivity)+direction,1,10));else if(selection==2)controllerSensitivityY=unsigned(std::clamp(int(controllerSensitivityY)+direction,1,10));else if(selection==3)controllerInvert=!controllerInvert;else if(selection==4)controllerDeadzone=unsigned(std::clamp(int(controllerDeadzone)+direction,5,40));else if(selection==5)controllerVibration=unsigned(std::clamp(int(controllerVibration)+direction*10,0,100));else if(selection==6&&!adjust){enter("controller-bindings");return None;}else if(selection==7&&!adjust){controllerRumbleTest=true;message=controllerVibration?L"Testing vibration":L"Vibration is off";}else if(selection==8&&!adjust){controllerBindings=ExplorerController::DefaultBindings;controllerSensitivity=controllerSensitivityY=3;controllerDeadzone=18;controllerInvert=false;controllerVibration=70;controllerEnabled=true;}else if(selection==10&&!adjust)back();persist();return Apply;}
+ if(page=="controls"){if(selection<bindingRows()&&!adjust){listening=int(bindingAt(selection));message=L"Press a key or mouse button. Esc cancels.";return None;}if(selection==bindingRows())sensitivity=unsigned(std::clamp(int(sensitivity)+direction,1,10));else if(selection==bindingRows()+1)invert=!invert;else if(selection==bindingRows()+2&&!adjust)defaults();else if(selection==bindingRows()+3&&!adjust){enter("controller");return None;}else if(selection==bindingRows()+4&&!adjust)back();persist();return Apply;}
+ if(page=="controller"){if(selection==0)controllerEnabled=!controllerEnabled;else if(selection==1)controllerSensitivity=unsigned(std::clamp(int(controllerSensitivity)+direction,1,10));else if(selection==2)controllerSensitivityY=unsigned(std::clamp(int(controllerSensitivityY)+direction,1,10));else if(selection==3)controllerInvert=!controllerInvert;else if(selection==4)controllerDeadzone=unsigned(std::clamp(int(controllerDeadzone)+direction,5,40));else if(selection==5)controllerVibration=unsigned(std::clamp(int(controllerVibration)+direction*10,0,100));else if(selection==6)hitVibration=(hitVibration+3+direction)%3;else if(selection==7&&!adjust){enter("controller-bindings");return None;}else if(selection==8&&!adjust){controllerRumbleTest=true;message=controllerVibration?L"Testing vibration":L"Vibration is off";}else if(selection==9&&!adjust){controllerBindings=ExplorerController::DefaultBindings;controllerSensitivity=controllerSensitivityY=3;controllerDeadzone=18;controllerInvert=false;controllerVibration=70;hitVibration=2;controllerEnabled=true;}else if(selection==11&&!adjust)back();persist();return Apply;}
  if(page=="controller-bindings"){if(selection<controllerBindings.size()&&adjust){constexpr unsigned candidates[]={0,1,2,3,4,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,32,33};auto it=std::find(std::begin(candidates),std::end(candidates),controllerBindings[selection]);int index=it==std::end(candidates)?0:int(it-std::begin(candidates)),count=int(std::size(candidates));controllerListening=int(selection);bindController(candidates[(index+count+direction)%count]);return Apply;}if(selection<controllerBindings.size()&&!adjust){controllerListening=int(selection);message=L"Press a button/trigger. "+explorerButtonName(1,playstationPrompts)+L" or Esc cancels.";}else if(selection==9&&!adjust){controllerBindings=ExplorerController::DefaultBindings;persist();message=L"Default layout restored";}else if(selection==10&&!adjust)back();return None;}
  if(page=="graphics"&&selection==6){constexpr unsigned rates[]={30,60,120,144,175,0};auto it=std::find(std::begin(rates),std::end(rates),frameLimit);int index=it==std::end(rates)?1:int(it-std::begin(rates));frameLimit=rates[(index+6+direction)%6];persist();return Apply;}
+ if(page=="graphics"&&selection==15){brightness=(key==VK_LEFT||key==VK_RIGHT)?unsigned(std::clamp(int(brightness)+direction,1,9)):brightness%9+1;persist();return Apply;}   // Left/Right step, Enter cycles
+ if(page=="graphics"&&selection==14){if(renderer==3){message=L"HD textures require DirectX 11, DirectX 12 or Vulkan";return None;}hdTextures=!hdTextures;persist();return Apply;}
+ if(page=="graphics"&&selection==13){damageFlash=!damageFlash;persist();return Apply;}
+ if(page=="graphics"&&selection==12){crosshair=(crosshair+3+direction)%3;persist();return Apply;}
  if(page=="graphics"&&selection==11){performanceDisplay=!performanceDisplay;persist();return Apply;}
  if(page=="graphics"&&selection==10){if(renderer==3){message=L"Bilinear filtering requires DirectX 11, DirectX 12 or Vulkan";return None;}textureFiltering=!textureFiltering;persist();return Apply;}
  if(page=="graphics"&&selection==9){refreshMonitors();unsigned current=explorerMonitorIndex(monitors,monitorDevice);monitorDevice=monitors[(int(current)+int(monitors.size())+direction)%int(monitors.size())].id;persist();return Display;}
@@ -392,22 +435,34 @@ ExplorerMenu::Command ExplorerMenu::activate(unsigned key){
   return None;
  }
  if(page=="options"&&selection==3&&adjust){sway=!sway;persist();return Apply;}
+ if(page=="options"&&selection==7){saveAnywhere=!saveAnywhere;persist();return Apply;}
+ if(page=="options"&&selection==8){freeLook=!freeLook;persist();return Apply;}
+ if(page=="options"&&selection==9){originalWeaponSwitch=!originalWeaponSwitch;persist();return Apply;}
+ if(page=="options"&&selection==10){levelFades=!levelFades;persist();return Apply;}
+ if(page=="options"&&selection==6&&adjust){const auto& packs=ExplorerLanguage::current().packs();auto at=std::find_if(packs.begin(),packs.end(),[](auto& p){return p.code==ExplorerLanguage::current().code();});int index=at==packs.end()?0:int(at-packs.begin()),count=int(packs.size());ExplorerLanguage::current().select(packs[(index+count+direction)%count].code);persist();return Apply;}
  if(page=="cheats"&&!coopSession&&selection<2&&adjust){if(selection==0)godMode=!godMode;else infiniteAmmo=!infiniteAmmo;return CheatsChanged;}
  if(adjust)return None;
- if(page=="pause"){if(selection<5){constexpr unsigned weapons[]={0,1,4,2,3};return Command(Weapon0+weapons[selection]);}const auto label=list[selection];if(label==L"Batteries"){message=std::to_wstring(batteries)+L" batteries available";return UseBattery;}else if(label==L"Mission")enter("mission");else if(label==L"Save Game")enter("extermination save");else if(label==L"Load Game")enter(exterminationGame?"extermination load":"load");else if(label==L"Options")enter("options");else if(label==L"Exit to main menu")return MainMenu;else if(label==L"Exit Game")enter("confirm");}
+ if(page=="pause"){if(selection<5){constexpr unsigned weapons[]={0,1,4,2,3};return Command(Weapon0+weapons[selection]);}const auto label=list[selection];if(label==L"Batteries"){message=std::to_wstring(batteries)+L" batteries available";return UseBattery;}else if(label==L"Mission")enter("mission");else if(label==L"Save State")enter("state save");else if(label==L"Load State")enter("state load");else if(label==L"Save Game")enter("extermination save");else if(label==L"Load Game")enter(exterminationGame?"extermination load":"load");else if(label==L"Options")enter("options");else if(label==L"Exit to main menu")return MainMenu;else if(label==L"Exit Game")enter("confirm");}
+ else if(page=="state save"||page=="state load"){if(selection==3)back();else{if(page=="state load"&&stateSlot(selection).ends_with(L" - Empty")){message=L"This slot is empty.";return None;}return Command((page=="state save"?StateSave1:StateLoad1)+selection);}}
  else if(page=="extermination load"||page=="extermination save"){if(selection==3)back();else{if(page=="extermination load"&&!exterminationSlotLevel(selection)){message=L"This slot is empty.";return None;}return Command((page=="extermination load"?ExterminationLoad1:ExterminationSave1)+selection);}}
- else if(page=="assessment"){if(!assessmentPassed){if(selection)enter("confirm");else{open=false;return Restart;}return None;}if(selection==1)enter("save");else if(selection==2)enter("confirm");else{open=false;return NextMission;}}
+ else if(page=="assessment"){if(!assessmentPassed){if(selection)enter("confirm");else{open=false;return Restart;}return None;}if(selection==1)enter("save");else if(selection==2)enter("confirm");else{if(!progressSaved){enter("unsaved");return None;}open=false;return NextMission;}}
+ else if(page=="unsaved"){if(selection==0)enter("save");else{open=false;return NextMission;}}
  else if(page=="cheats"){if(selection==0)godMode=!godMode;else if(selection==1)infiniteAmmo=!infiniteAmmo;else if(selection==4){back();return None;}return CheatsChanged;}
  else if(page=="main"){auto label=list[selection];if(label==L"Continue"){if(hasGame){open=false;return Resume;}refreshContinue();if(continueSlot<0){selection=0;message=L"No valid progress save is available.";return None;}return Command(Load1+continueSlot);}if(label==L"Replays"){showReplays();return None;}if(label==L"Stats"){showStats();return None;}if(label==L"Extermination"){refreshExtermination();enter("colony isolation");return None;}if(label==L"Survival"){enter("survival");return None;}if(label==L"Online Co-Op"){enter("coop");return None;}if(label==L"Options"){enter("options");return None;}if(label==L"Enter Password"){passwordText.clear();enter("password");return None;}if(label==L"Start"){if(hasGame){enter("new-confirm");return None;}enter("new-difficulty");return None;}if(label==L"Load")enter("load");else if(label==L"Exit")enter("confirm");}
- else if(page=="options"){if(cheatsUnlocked&&!coopSession&&selection==6){enter("cheats");return None;}constexpr const char* pages[]={"volume","controls","difficulty","", "graphics","credits"};if(selection==3){sway=!sway;persist();return Apply;}if(selection<6)enter(pages[selection]);else back();}
+ else if(page=="options"){if(selection==6){const auto& packs=ExplorerLanguage::current().packs();auto at=std::find_if(packs.begin(),packs.end(),[](auto& p){return p.code==ExplorerLanguage::current().code();});int index=at==packs.end()?0:int(at-packs.begin()),count=int(packs.size());ExplorerLanguage::current().select(packs[(index+count+1)%count].code);persist();return Apply;}if(cheatsUnlocked&&!coopSession&&selection==11){enter("cheats");return None;}constexpr const char* pages[]={"volume","controls","difficulty","", "graphics","credits"};if(selection==3){sway=!sway;persist();return Apply;}if(selection<6)enter(pages[selection]);else back();}
  else if(page=="survival results")return MainMenu;
  else if(page=="replays"){
-  if(replayFiles.empty()||selection==4)back();
-  else if(selection==0)return ReplayWatch;
-  else if(selection==1)return ReplayScreenshots;
-  else if(selection==2)replayIndex=std::min(replayIndex+1,unsigned(replayFiles.size()-1));
+  const unsigned row=replayFiles.empty()?selection+6:selection;   // with no replays only "Record replays" and "Back" show
+  if(row==7)back();
+  else if(row==6){recordReplays=!recordReplays;persist();return Apply;}
+  else if(row==5)enter("replays-delete-all");
+  else if(row==4)enter("replay-delete");
+  else if(row==0)return ReplayWatch;
+  else if(row==1)return ReplayScreenshots;
+  else if(row==2)replayIndex=std::min(replayIndex+1,unsigned(replayFiles.size()-1));
   else if(replayIndex)--replayIndex;
  }
+ else if(page=="replay-delete"||page=="replays-delete-all"){const bool all=page=="replays-delete-all",yes=selection!=0;back();if(yes)deleteReplay(all);}
  else if(page=="stats"){
   if(selection==0)enter("unlocked achievements");
   else if(selection==1)enter("achievements");
@@ -458,11 +513,11 @@ ExplorerMenu::Command ExplorerMenu::activate(unsigned key){
  else back();return None;
 }
 bool ExplorerMenu::adjustable(unsigned row)const{
- if(page=="graphics")return row<12;
+ if(page=="graphics")return row<16;
  if(page=="volume")return row<3;
- if(page=="controller")return row<6;
- if(page=="controls")return row==bindings.size()||row==bindings.size()+1;
- if(page=="options")return row==3;
+ if(page=="controller")return row<7;
+ if(page=="controls")return row==bindingRows()||row==bindingRows()+1;
+ if(page=="options")return row==3||(row>=6&&row<=10);
  if(page=="cheats")return !coopSession&&(row<2||row==3);
  if(page=="survival")return row==0;
  if(page=="coop")return row==4||row==6||row==7;
@@ -488,10 +543,19 @@ int ExplorerMenu::arrowAt(int x,int y,int width,int height,unsigned row)const{
  const auto [top,line]=menuRows(page,height,list.size());
  const int rowTop=top+int(row)*line+(page=="survival"&&row>0?arenaPreviewHeight(height):0);
  const auto a=arrows(width,rowTop,line,height);
- const int reach=std::max(a.size*2,line/2);
  if(std::abs(y-a.middle)>line/2)return 0;
- if(std::abs(x-a.left)<=reach)return -1;
- if(std::abs(x-a.right)<=reach)return 1;
+ if(page=="graphics"&&row==4){   // field of view: its slider takes the rest of the row, so only the arrows themselves
+  const int reach=std::max(a.size*2,line/2);
+  if(std::abs(x-a.left)<=reach)return -1;
+  if(std::abs(x-a.right)<=reach)return 1;
+  return 0;
+ }
+ // Either side of the text as it reads now steps the value that way (the arrows sit there), so a click lands even when
+ // a translated value changes the text's width.
+ const double fontScale=page=="main"?std::min(height/600.,line/16.):height/600.;
+ const int textWidth=originalFont.width(L"> "+list[row],fontScale);
+ if(x<(width-textWidth)/2-2)return -1;
+ if(x>(width+textWidth)/2+2)return 1;
  return 0;
 }
 int ExplorerMenu::rowAt(int x,int y,int width,int height)const{
@@ -526,11 +590,11 @@ void ExplorerMenu::drawSurvivalArena(HDC dc,int width,int top,int height){
     const auto cell=offset+(z*w+x)*16;
     const auto attr=bytes[cell+10];
     const bool wall=attr>=20&&attr<45;
-    preview.pixels[(h-1-z)*w+x]=wall?0x0b261b:((x+z)%2?0x47ad83:0x358d6c);
+    preview.pixels[(h-1-z)*w+(w-1-x)]=wall?0x0b261b:((x+z)%2?0x47ad83:0x358d6c);
    }
    for(const auto& door:cfg.doors)if(door.x<w&&door.z<h)
-    preview.pixels[(h-1-door.z)*w+door.x]=0xffad52;
-   if(cfg.startX<w&&cfg.startZ<h)preview.pixels[(h-1-cfg.startZ)*w+cfg.startX]=0xffffff;
+    preview.pixels[(h-1-door.z)*w+(w-1-door.x)]=0xffad52;
+   if(cfg.startX<w&&cfg.startZ<h)preview.pixels[(h-1-cfg.startZ)*w+(w-1-cfg.startX)]=0xffffff;
   }catch(const std::exception&){preview.width=1;}
  }
  if(preview.pixels.empty()){
@@ -548,6 +612,55 @@ void ExplorerMenu::drawSurvivalArena(HDC dc,int width,int top,int height){
  const int start=std::max(0,int(height*.04));
  originalFont.box(dc,L"White: start\nAmber: elevators",RECT{border.right+8,top+start,width-5,top+height},std::clamp(height/250.,.65,1.5),0xffffff,false);
 }
+// The automap (the original automapper's look, the whole level): one pixel per cell, scaled to fit the box and turned by
+// mapRotation (drag it round with the mouse). The player is a blinking blip with a point showing which way they face.
+void ExplorerMenu::drawMap(HDC dc,RECT box,int height)const{
+ if(box.right-box.left<32||box.bottom-box.top<32)return;
+ mapBox=box;
+ auto border=CreateSolidBrush(RGB(16,80,32)),bg=CreateSolidBrush(RGB(2,12,6));FillRect(dc,&box,border);RECT inner{box.left+1,box.top+1,box.right-1,box.bottom-1};FillRect(dc,&inner,bg);DeleteObject(border);DeleteObject(bg);
+ const int w=int(mapWidth),h=int(mapHeight);
+ // the cells, x reversed (the player's right is world -x) and z up the page, in the original automapper's colours (HUD
+ // palette entries 0x4c, 0x47, 0x4f, 0x3e); a found secret room fades slowly to yellow and back (4 s, far below
+ // flashing rates)
+ static constexpr COLORREF colours[]{0,RGB(0,57,0),RGB(41,148,41),RGB(8,8,8),RGB(255,0,0)};
+ const double pulse=.15+.45*(.5-.5*std::cos(double(GetTickCount64()%4000)/4000.*6.283185307179586));
+ BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=w;info.bmiHeader.biHeight=-h;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;
+ void* bits=nullptr;auto memory=CreateCompatibleDC(dc);auto bitmap=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);if(!bitmap){DeleteDC(memory);return;}
+ auto oldBitmap=SelectObject(memory,bitmap);auto* px=static_cast<unsigned*>(bits);
+ for(int z=0;z<h;++z)for(int x=0;x<w;++x){
+  const unsigned char c=mapCells[size_t(h-1-z)*w+(w-1-x)];const unsigned kind=c&7;COLORREF col=RGB(2,12,6);
+  if(c&&kind<=4){col=colours[kind];if((c&8)&&(kind==1||kind==2)){auto mix=[&](int from,int to){return int(from+(to-from)*pulse);};col=RGB(mix(GetRValue(col),230),mix(GetGValue(col),200),mix(GetBValue(col),40));}}
+  px[size_t(z)*w+x]=(unsigned(GetRValue(col))<<16)|(unsigned(GetGValue(col))<<8)|GetBValue(col);
+ }
+ GdiFlush();
+ // fit the turned map in the box
+ const double cs=std::cos(mapRotation),sn=std::sin(mapRotation),bw=box.right-box.left-8,bh=box.bottom-box.top-8;
+ const double scale=std::min(bw/(w*std::abs(cs)+h*std::abs(sn)),bh/(w*std::abs(sn)+h*std::abs(cs)));
+ const double cx=(box.left+box.right)/2.,cy=(box.top+box.bottom)/2.;
+ auto at=[&](double u,double v){const double dx=(u-w/2.)*scale,dy=(v-h/2.)*scale;return POINT{int(std::lround(cx+dx*cs-dy*sn)),int(std::lround(cy+dx*sn+dy*cs))};};
+ const int saved=SaveDC(dc);IntersectClipRect(dc,inner.left,inner.top,inner.right,inner.bottom);SetStretchBltMode(dc,COLORONCOLOR);
+ POINT corners[3]{at(0,0),at(w,0),at(0,h)};PlgBlt(dc,corners,memory,0,0,w,h,nullptr,0,0);
+ // the player: a blip (blinking white/grey once a second) with a point the way they face, turned with the map
+ const auto centre=at(w-1-int(mapPlayerX)+.5,h-1-int(mapPlayerZ)+.5);const double r=std::max(4.,scale*1.4);
+ const double yaw=mapPlayerYaw*6.283185307179586/4096.,fx0=std::sin(yaw),fy0=-std::cos(yaw),fx=fx0*cs-fy0*sn,fy=fx0*sn+fy0*cs;
+ const bool lit=GetTickCount64()%1000<600;const COLORREF blip=lit?RGB(255,255,255):RGB(110,120,110);
+ auto brush=CreateSolidBrush(blip);auto oldBrush=SelectObject(dc,brush);auto pen=CreatePen(PS_SOLID,1,RGB(0,0,0));auto oldPen=SelectObject(dc,pen);
+ POINT point[3]{{int(std::lround(centre.x+fx*r*2.6)),int(std::lround(centre.y+fy*r*2.6))},
+                {int(std::lround(centre.x-fy*r*1.2)),int(std::lround(centre.y+fx*r*1.2))},
+                {int(std::lround(centre.x+fy*r*1.2)),int(std::lround(centre.y-fx*r*1.2))}};
+ Polygon(dc,point,3);Ellipse(dc,int(centre.x-r),int(centre.y-r),int(centre.x+r+1),int(centre.y+r+1));
+ SelectObject(dc,oldPen);DeleteObject(pen);SelectObject(dc,oldBrush);DeleteObject(brush);
+ RestoreDC(dc,saved);SelectObject(memory,oldBitmap);DeleteObject(bitmap);DeleteDC(memory);(void)height;
+}
+// Dragging the map round (mouse): the map turns with the pointer about the map's centre.
+bool ExplorerMenu::mapGrab(int x,int y){
+ if(!(page=="map"||(page=="pause"&&selection==6))||!mapAutoMapper||x<mapBox.left||x>=mapBox.right||y<mapBox.top||y>=mapBox.bottom)return false;
+ mapDragging=true;mapDragAngle=std::atan2(y-(mapBox.top+mapBox.bottom)/2.,x-(mapBox.left+mapBox.right)/2.);return true;
+}
+void ExplorerMenu::mapDrag(int x,int y){
+ if(!mapDragging)return;const double angle=std::atan2(y-(mapBox.top+mapBox.bottom)/2.,x-(mapBox.left+mapBox.right)/2.);
+ mapRotation=std::remainder(mapRotation+angle-mapDragAngle,6.283185307179586);mapDragAngle=angle;
+}
 void ExplorerMenu::draw(HDC dc,int width,int height){
  const auto list=rows();
  const auto description=optionDescription(selection<list.size()?std::wstring_view(list[selection]):std::wstring_view{});
@@ -559,17 +672,25 @@ void ExplorerMenu::draw(HDC dc,int width,int height){
   RECT all{0,0,width,height};FillRect(dc,&all,static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));auto fit=explorerFit(width,height,4,3);double sx=fit.width/320.,sy=fit.height/240.,fontScale=fit.height/320.;auto x=[&](double n){return fit.x+int(n*sx);};auto y=[&](double n){return fit.y+int(n*sy);};
   auto& image=resultsImage;BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=image.width;info.bmiHeader.biHeight=-int(image.height);info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;SetStretchBltMode(dc,COLORONCOLOR);StretchDIBits(dc,fit.x,fit.y,fit.width,fit.height,0,0,image.width,image.height,image.pixels.data(),&info,DIB_RGB_COLORS,SRCCOPY);
   auto centered=[&](const std::wstring& text,double top,unsigned color){originalFont.draw(dc,text,fit.x+(fit.width-originalFont.width(text,fontScale))/2,y(top),fontScale,color);};
+  // The selected option's bar (dimmer than the other menus', so the password above stays the brightest thing on screen).
+  // Solid in the middle, fading out over the outer fifth at each end (a one-row image with alpha, stretched and blended).
+  auto selectedBar=[&](double top){const int left=x(48),right=x(272),barTop=y(top-3),barBottom=y(top+15),w=std::max(1,right-left),h=std::max(1,barBottom-barTop);
+   BITMAPINFO bar{};bar.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bar.bmiHeader.biWidth=w;bar.bmiHeader.biHeight=-1;bar.bmiHeader.biPlanes=1;bar.bmiHeader.biBitCount=32;
+   void* bits=nullptr;auto memory=CreateCompatibleDC(dc);auto bitmap=CreateDIBSection(dc,&bar,DIB_RGB_COLORS,&bits,nullptr,0);if(!bitmap){DeleteDC(memory);return;}auto old=SelectObject(memory,bitmap);
+   const double fade=w*.2;for(int i=0;i<w;++i){const double edge=std::min(i+.5,w-i-.5),t=std::clamp(edge/fade,0.,1.),a=t*t*(3-2*t);   // smooth ramp
+    const unsigned alpha=unsigned(std::lround(255*a));static_cast<unsigned*>(bits)[i]=(alpha<<24)|((8*alpha/255)<<16)|((46*alpha/255)<<8)|(18*alpha/255);}
+   GdiFlush();BLENDFUNCTION blend{AC_SRC_OVER,0,255,AC_SRC_ALPHA};AlphaBlend(dc,left,barTop,w,h,memory,0,0,w,1,blend);SelectObject(memory,old);DeleteObject(bitmap);DeleteDC(memory);};
   if(page=="results"){
    centered(L"MISSION ASSESSMENT",24,0x33ff33);constexpr const wchar_t* labels[]={L"Aliens:",L"Secrets:",L"Mission:"};unsigned elapsed=unsigned(GetTickCount64()-resultsStarted);
    for(unsigned row=0;row<3;++row){unsigned value=resultsReady()?resultPercent[row]:resultPercent[row]*std::min(1500u,elapsed>row*1500?elapsed-row*1500:0u)/1500;unsigned color=value>=(assessmentRequired?assessmentRequired:50)?0x33ff33:0xff2020;originalFont.draw(dc,labels[row],x(26),y(70+row*48),fontScale,color);originalFont.draw(dc,std::to_wstring(value)+L"%",x(110),y(60+row*48),fontScale,color);
     for(unsigned segment=0;segment<40;++segment){unsigned red=segment<20?255:unsigned((39-segment)*255/19),green=segment<20?segment*255/19:255;int baseline=85+row*48,height=4+22*segment/39;RECT bar{x(110+segment*4),y(baseline-height),x(112+segment*4),y(baseline)};auto brush=CreateSolidBrush(segment<value*40/100?RGB(red,green,0):RGB(0,8,0));FillRect(dc,&bar,brush);DeleteObject(brush);RECT dot{x(108+segment*4),y(baseline+3),x(109+segment*4),y(baseline+4)};brush=CreateSolidBrush(RGB(175,190,55));FillRect(dc,&dot,brush);DeleteObject(brush);}
    }
   }else if(page=="password"){
-   centered(L"ENTER PASSWORD",35,0x33ff33);centered(passwordText.substr(0,16),75,0x33ff33);centered(passwordText.size()>16?passwordText.substr(16):L"",95,0x33ff33);centered(message,120,0xff3030);auto list=rows();for(unsigned i=0;i<list.size();++i)centered(list[i],155+i*20,i==selection?0xffffff:0x33ff33);
+   centered(L"ENTER PASSWORD",35,0x33ff33);centered(passwordText.substr(0,16),75,0x33ff33);centered(passwordText.size()>16?passwordText.substr(16):L"",95,0x33ff33);centered(message,120,0xff3030);auto list=rows();if(selection<list.size())selectedBar(155+selection*20.);for(unsigned i=0;i<list.size();++i)centered(list[i],155+i*20,i==selection?0xffffff:0x33ff33);
   }else{
    if(assessmentPassed&&!levelPassword.empty()){centered(L"LEVEL PASSWORD",49,0x33ff33);centered(levelPassword.substr(0,16),79,0x33ff33);centered(levelPassword.substr(16,16),99,0x33ff33);}else
    centered(assessmentPassed?L"MISSION COMPLETE":L"MISSION FAILED",49,0x33ff33);if(!assessmentPassed||levelPassword.empty())centered(L"Mission: "+std::to_wstring(resultPercent[2])+L"%",80,assessmentPassed?0x33ff33:0xff2020);if(!assessmentPassed)centered(L"Required: "+std::to_wstring(assessmentRequired)+L"%",99,0xff2020);
-   auto list=rows();for(unsigned i=0;i<list.size();++i)centered(list[i],145+i*20,i==selection?0xffffff:0x33ff33);
+   auto list=rows();if(page!="results"&&selection<list.size())selectedBar(145+selection*20.);for(unsigned i=0;i<list.size();++i)centered(list[i],145+i*20,i==selection?0xffffff:0x33ff33);
   }
   if(message.empty()||page!="password")drawDescription(message.empty()?description:message);
   if(usingController)drawPrompts(dc,width,height-int(23*sy),sy*.65,page=="results"?std::vector<ExplorerPrompt>{{0,L"Continue"}}:page=="password"?std::vector<ExplorerPrompt>{{0,L"Enter"},{1,L"Back"}}:std::vector<ExplorerPrompt>{{100,L"Select"},{0,L"Confirm"}});return;
@@ -582,26 +703,8 @@ void ExplorerMenu::draw(HDC dc,int width,int height){
   else if(selection==6){
    int textBottom=margin+int(height*.40);
    originalFont.paragraph(dc,missionNote,panel,margin,scale*.75,0x33ff66);
-   if(mapAutoMapper&&mapWidth&&mapHeight&&mapCells.size()==size_t(mapWidth)*mapHeight){
-    int mapLeft=panel,mapTop=textBottom,mapW=paneWidth,mapH=height-mapTop-(usingController?84:48);
-    if(mapW>32&&mapH>32){
-     RECT box{mapLeft,mapTop,mapLeft+mapW,mapTop+mapH};auto border=CreateSolidBrush(RGB(16,80,32)),bg=CreateSolidBrush(RGB(2,12,6));FillRect(dc,&box,border);RECT inner{box.left+1,box.top+1,box.right-1,box.bottom-1};FillRect(dc,&inner,bg);DeleteObject(border);DeleteObject(bg);
-     int cellPx=std::max(2,std::min((mapW-8)/int(mapWidth),(mapH-8)/int(mapHeight)));
-     int ox=mapLeft+(mapW-int(mapWidth)*cellPx)/2,oz=mapTop+(mapH-int(mapHeight)*cellPx)/2;
-     for(unsigned z=0;z<mapHeight;++z)for(unsigned x=0;x<mapWidth;++x){
-      unsigned char c=mapCells[(mapHeight-1-z)*mapWidth+x];if(!c)continue;
-      bool visited=c&1,door=c&2,lift=c&4,secret=c&8,revealed=c&16;
-      if(!visited&&!mapAutoMapper&&!revealed)continue;
-      COLORREF col=door?RGB(40,220,240):lift?RGB(230,210,40):secret&&visited?RGB(180,255,90):visited?RGB(36,185,75):RGB(14,72,32);
-      RECT cr{ox+int(x)*cellPx,oz+int(z)*cellPx,ox+int(x+1)*cellPx-std::min(1,cellPx-2),oz+int(z+1)*cellPx-std::min(1,cellPx-2)};
-      auto b=CreateSolidBrush(col);FillRect(dc,&cr,b);DeleteObject(b);
-     }
-     int px=ox+int(mapPlayerX)*cellPx+cellPx/2,pz=oz+int(mapHeight-1-mapPlayerZ)*cellPx+cellPx/2,pr=std::max(2,cellPx/2+1);
-     RECT prc{px-pr,pz-pr,px+pr+1,pz+pr+1};auto pb=CreateSolidBrush(RGB(255,255,255));FillRect(dc,&prc,pb);DeleteObject(pb);
-     double ang=mapPlayerYaw*6.283185307179586/4096.;int dx=int(std::lround(-std::sin(ang)*cellPx*1.6)),dz=int(std::lround(-std::cos(ang)*cellPx*1.6));
-     auto pen=CreatePen(PS_SOLID,std::max(1,int(scale*1.5)),RGB(255,80,80));auto oldPen=SelectObject(dc,pen);MoveToEx(dc,px,pz,nullptr);LineTo(dc,px+dx,pz+dz);SelectObject(dc,oldPen);DeleteObject(pen);
-    }
-   }
+   if(mapAutoMapper&&mapWidth&&mapHeight&&mapCells.size()==size_t(mapWidth)*mapHeight)
+    drawMap(dc,RECT{panel,textBottom,panel+paneWidth,height-(usingController?84:48)},height);
   }
   else if(selection==7)originalModels.draw(dc,5,true,panel,margin,paneWidth,int(height*.70),rotation);
   drawDescription(message.empty()?description:message);
@@ -611,7 +714,7 @@ auto& image=images[page=="main"?0:1];BITMAPINFO info{};info.bmiHeader.biSize=siz
  const auto [top,line]=menuRows(page,height,list.size());
  if(page=="survival")drawSurvivalArena(dc,width,top+line,arenaPreviewHeight(height));
  const auto visibleSkulls=isSkullList(page)?skullIds(page):std::vector<unsigned>{};
- if(page!="main"){SetTextColor(dc,RGB(70,255,110));std::wstring title=page=="survival-skulls"?L"Xeno Skulls":page=="scoring-skulls"?L"Scoring Skulls":page=="fun-skulls"?L"Fun Skulls":page=="survival-history"?L"Run History":std::wstring(page.begin(),page.end());std::transform(title.begin(),title.end(),title.begin(),towupper);RECT r{width/8,height/10,width*7/8,height/5};originalFont.box(dc,title,r,height/600.,0xffffff,true);}
+ if(page!="main"){SetTextColor(dc,RGB(70,255,110));std::wstring title=page=="survival-skulls"?L"Xeno Skulls":page=="scoring-skulls"?L"Scoring Skulls":page=="fun-skulls"?L"Fun Skulls":page=="survival-history"?L"Run History":page=="unsaved"?L"Progress not saved":std::wstring(page.begin(),page.end());std::transform(title.begin(),title.end(),title.begin(),towupper);RECT r{width/8,height/10,width*7/8,height/5};originalFont.box(dc,title,r,height/600.,0xffffff,true);}
  for(unsigned i=0;page!="credits"&&page!="map"&&i<list.size();++i){const int rowTop=top+int(i)*line+(page=="survival"&&i>0?arenaPreviewHeight(height):0);RECT r{width/8,rowTop,width*7/8,rowTop+line};if(page!="main"&&i==selection){auto brush=CreateSolidBrush(RGB(10,65,25));FillRect(dc,&r,brush);DeleteObject(brush);}SetTextColor(dc,i==selection?RGB(240,255,240):RGB(51,210,90));std::wstring text=(i==selection?L"> ":L"  ")+list[i];if(page=="difficulty"&&i==(coopSession?coopDifficulty:difficulty))text+=L" *";double fontScale=(page=="main"||isSkullList(page))?std::min(height/600.,line/16.):height/600.;unsigned tint=i==selection?0xebffeb:0x33d25a;if(page=="controller-bindings"&&i<controllerBindings.size())drawPrompts(dc,width,r.top+(line-int(20*fontScale))/2,fontScale,{{controllerBindings[i],PadActions[i]}});else if(i<visibleSkulls.size()){
      const int iconPixel=std::max(1,line/14),gap=std::max(4,line/4);
      const int left=(width-originalFont.width(text,fontScale)-16*iconPixel-gap)/2;
@@ -632,24 +735,8 @@ auto& image=images[page=="main"?0:1];BITMAPINFO info{};info.bmiHeader.biSize=siz
  if(page=="mission"||page=="map"){
   RECT r{width/8,height/6,width*7/8,height/2};SetTextColor(dc,RGB(80,230,120));if(page=="mission")originalFont.box(dc,missionNote,r,height/700.);
   if(mapAutoMapper&&mapWidth&&mapHeight&&mapCells.size()==size_t(mapWidth)*mapHeight){
-   int mapLeft=width/8,mapTop=page=="map"?height/5:height/2-int(height*.04),mapW=width*3/4,mapH=height-mapTop-56;
-   if(mapW>32&&mapH>32){
-    RECT box{mapLeft,mapTop,mapLeft+mapW,mapTop+mapH};auto border=CreateSolidBrush(RGB(16,80,32)),bg=CreateSolidBrush(RGB(2,12,6));FillRect(dc,&box,border);RECT inner{box.left+1,box.top+1,box.right-1,box.bottom-1};FillRect(dc,&inner,bg);DeleteObject(border);DeleteObject(bg);
-    int cellPx=std::max(2,std::min((mapW-8)/int(mapWidth),(mapH-8)/int(mapHeight)));
-    int ox=mapLeft+(mapW-int(mapWidth)*cellPx)/2,oz=mapTop+(mapH-int(mapHeight)*cellPx)/2;
-    for(unsigned z=0;z<mapHeight;++z)for(unsigned x=0;x<mapWidth;++x){
-     unsigned char c=mapCells[(mapHeight-1-z)*mapWidth+x];if(!c)continue;
-     bool visited=c&1,door=c&2,lift=c&4,secret=c&8,revealed=c&16;
-     if(!visited&&!mapAutoMapper&&!revealed)continue;
-     COLORREF col=door?RGB(40,220,240):lift?RGB(230,210,40):secret&&visited?RGB(180,255,90):visited?RGB(36,185,75):RGB(14,72,32);
-     RECT cr{ox+int(x)*cellPx,oz+int(z)*cellPx,ox+int(x+1)*cellPx-std::min(1,cellPx-2),oz+int(z+1)*cellPx-std::min(1,cellPx-2)};
-     auto b=CreateSolidBrush(col);FillRect(dc,&cr,b);DeleteObject(b);
-    }
-    int px=ox+int(mapPlayerX)*cellPx+cellPx/2,pz=oz+int(mapHeight-1-mapPlayerZ)*cellPx+cellPx/2,pr=std::max(2,cellPx/2+1);
-    RECT prc{px-pr,pz-pr,px+pr+1,pz+pr+1};auto pb=CreateSolidBrush(RGB(255,255,255));FillRect(dc,&prc,pb);DeleteObject(pb);
-    double ang=mapPlayerYaw*6.283185307179586/4096.;int dx=int(std::lround(-std::sin(ang)*cellPx*1.6)),dz=int(std::lround(-std::cos(ang)*cellPx*1.6));
-    auto pen=CreatePen(PS_SOLID,std::max(1,height/320),RGB(255,80,80));auto oldPen=SelectObject(dc,pen);MoveToEx(dc,px,pz,nullptr);LineTo(dc,px+dx,pz+dz);SelectObject(dc,oldPen);DeleteObject(pen);
-   }
+   const int mapTop=page=="map"?height/5:height/2-int(height*.04);
+   drawMap(dc,RECT{width/8,mapTop,width/8+width*3/4,height-56},height);
   }
  }
  if(page=="coop-lobby"||page=="coop-scores"||page=="coop-results"){auto text=page=="coop-lobby"?coopStatus:coopScoreText;RECT panel{width/10,height/2,width*9/10,height-100};originalFont.box(dc,text,panel,height/650.,0xffffff,true);}
@@ -660,6 +747,8 @@ auto& image=images[page=="main"?0:1];BITMAPINFO info{};info.bmiHeader.biSize=siz
    const auto split=stem.find(L'_');
    summary=split==std::wstring::npos?stem:stem.substr(split+1)+L"\n"+stem.substr(0,split);
    summary+=L"\n"+std::to_wstring(replayIndex+1)+L" / "+std::to_wstring(replayFiles.size());
+   {std::error_code error;const auto size=std::filesystem::file_size(replayFiles[replayIndex],error);
+    if(!error){wchar_t text[32];swprintf(text,32,L"   %.1f MB",size/1048576.);summary+=text;}}
   }
   originalFont.box(dc,summary,RECT{width/10,height/2,width*9/10,height-55},height/650.,0xffffff,true);
  }
@@ -700,7 +789,7 @@ auto& image=images[page=="main"?0:1];BITMAPINFO info{};info.bmiHeader.biSize=siz
   for(const auto& row:g_survivalResults){summary+=row;summary+=L'\n';}
   originalFont.box(dc,summary,RECT{width/10,height/3,width*9/10,height-55},height/650.,0xffffff,true);
  }
- if(page=="credits"){std::ifstream f(assets/"GameData/PS1/CD/GFX/CREDITS.TXT");std::string text((std::istreambuf_iterator<char>(f)),{});std::wstring credits=std::wstring(L"Alien Trilogy: Remastered\r\n")+TrilogyVersion+std::wstring(L"\r\n\r\nCreated by\r\nAtlantean / NobleElite\r\n\r\nwith assistance from AI\r\n\r\n\r\n---\r\n\r\n\r\nOriginal Game\r\n\r\n\r\n")+std::wstring(text.begin(),text.end());int saved=SaveDC(dc);IntersectClipRect(dc,width/10,height/4,width*9/10,height*4/5);RECT r{width/10,height/4-int(selection)*line,width*9/10,height*4/5+10000};SetTextColor(dc,RGB(80,230,120));originalFont.box(dc,credits,r,height/700.,0xffffff,true);RestoreDC(dc,saved);}
+ if(page=="credits"){std::ifstream f(assets/"GameData/PS1/CD/GFX/CREDITS.TXT");std::string text((std::istreambuf_iterator<char>(f)),{});std::wstring credits=std::wstring(L"Alien Trilogy: Remastered\r\n")+TrilogyVersion+std::wstring(L"\r\n\r\nCreated by\r\nAtlantean / NobleElite\r\n\r\nwith assistance from AI\r\n\r\nHD Texture Pack\r\nElectronicRave\r\n\r\n\r\n---\r\n\r\n\r\nOriginal Game\r\n\r\n\r\n")+std::wstring(text.begin(),text.end());int saved=SaveDC(dc);IntersectClipRect(dc,width/10,height/4,width*9/10,height*4/5);RECT r{width/10,height/4-int(selection)*line,width*9/10,height*4/5+10000};SetTextColor(dc,RGB(80,230,120));originalFont.box(dc,credits,r,height/700.,0xffffff,true);RestoreDC(dc,saved);}
  if(page=="main"){   // the version, small in the bottom-right corner
   SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(51,140,70));HFONT small=CreateFontW(-std::max(12,height/48),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");auto old=SelectObject(dc,small);
   RECT corner{0,0,width-12,height-8};DrawTextW(dc,TrilogyVersion,-1,&corner,DT_RIGHT|DT_BOTTOM|DT_SINGLELINE);SelectObject(dc,old);DeleteObject(small);
@@ -720,3 +809,4 @@ void ExplorerMenu::refreshContinue(){
  auto written=std::filesystem::last_write_time(path,error);if(error)continue;if(continueSlot<0||written>newest){newest=written;continueSlot=int(slot);continueCode=save->code;}
  }
 }
+std::wstring ExplorerMenu::stateSlot(unsigned i)const{const auto name=explorer_state::label(root/"decompilation/user/saves"/("state"+std::to_string(i+1)+".sav"));return L"Slot "+std::to_wstring(i+1)+L" - "+(name.empty()?std::wstring(L"Empty"):name);}

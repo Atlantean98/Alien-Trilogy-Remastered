@@ -9,10 +9,12 @@
 #include <string>
 #include <vector>
 struct ExplorerSprite {unsigned width{},height{};int left{},top{};std::vector<unsigned> pixels;};
+namespace trilogy::coop {struct Writer;struct Reader;}
 class ExplorerEnemies {
 public:
     ExplorerEnemies(trilogy::original::PlayerControlMemory,const std::filesystem::path&);
     void initialize(unsigned difficulty=1);
+    void saveState(trilogy::coop::Writer&)const;void loadState(trilogy::coop::Reader&);   // save states (ExplorerSaveState.h)
     void crateEnemy(unsigned object,unsigned index);
     unsigned spawnSurvivalEnemy(unsigned index);
     void perchSurvivalQueen(unsigned entity);
@@ -53,12 +55,21 @@ public:
     unsigned attachments{},completedAttachments{};
     std::vector<unsigned> active() const;
     const ExplorerSprite& sprite(unsigned entity);
+    // Development: every animation frame of the enemies now in the level (their animation tables walked), decoded.
+    std::vector<const ExplorerSprite*> levelFrames();
     bool throwGrenade(const trilogy::original::Vec3s&,int yaw,int pitch,bool pulse,short movement=0,bool rocket=false);
     std::function<void(int,int,int)> explosion;
     bool fireWeapon(const trilogy::original::Vec3s&,int yaw,int pitch,unsigned weapon,short movement=0);
+    // The aliens the Smart Gun would fire at now (fireWeapon's own rule, from the distances and bearings the enemies
+    // last worked out): for the crosshair's lock-on boxes. Read only.
+    std::vector<unsigned> smartGunTargets(int yaw);
     void tickProjectiles();
     void corpseContact(const trilogy::original::Vec3s&,unsigned);
     bool shoot(const trilogy::original::Vec3s&,int yaw,int pitch,double focal);
+    // Free look off: the shot's pitch towards the nearest live enemy or intact crate/barrel in front (within the player's
+    // hit range, not behind a wall, roughly in line with where they face), so level shots still reach things above and
+    // below; else fallback. weapon: the pistol skips barrels, which it can't harm.
+    int autoAimPitch(const trilogy::original::Vec3s& position,int yaw,int fallback,unsigned weapon=1);
     std::function<void(unsigned,unsigned)> sound;
     std::function<void(unsigned)> droppedItem,projectileAction,levelAction;
     unsigned survivalSkulls=0, ammoUsed=0, accurateShots=0;

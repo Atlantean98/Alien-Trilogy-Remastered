@@ -12,7 +12,17 @@ public:
  void box(HDC,const std::wstring&,RECT,double scale,unsigned color=0xffffff,bool center=false)const;
  void shadow(HDC dc,const std::wstring& text,int x,int y,double scale,unsigned color=0xffffff)const{draw(dc,text,x+std::max(1,int(scale)),y+std::max(1,int(scale)),scale,0);draw(dc,text,x,y,scale,color);}
  bool ps1()const{return ps1Font;}
+ std::wstring dump(const std::wstring& letters)const; void dumpRange(HDC,unsigned first,unsigned last,int x,int y,double scale)const;   // development: atlas glyphs by index   // development: each glyph's native pixels as digits 0-9
 private:ExplorerTextures atlas;bool ps1Font=false;unsigned glyphHeight=16;int glyphOffset=-32,advanceAdjust=0,spaceWidth=8;
+ // Letters the original atlas lacks (Cyrillic, ExplorerCyrillic.h): coverage by row, the width drawn and the advance.
+ struct Glyph {int width=0,advance=0;std::vector<unsigned char> alpha;};std::map<wchar_t,Glyph> extra;bool smallFont=false;
+ void buildExtra();const ExplorerTextureRect* latin(wchar_t)const;
+ // Japanese (kana, kanji, full-width forms): drawn with a Windows font (MS Gothic, else Yu Gothic) at the size the line
+ // is drawn on screen, unsmoothed, so it stays readable and sharp; cached per character and size.
+ struct ScreenGlyph {int width=0,height=0,advance=0;std::vector<unsigned char> alpha;};
+ mutable std::map<std::pair<wchar_t,int>,ScreenGlyph> screenGlyphs;std::vector<unsigned char> shade;
+ const ScreenGlyph& screenGlyph(wchar_t,double scale)const;int screenSize(double scale)const;
+ int measure(const std::wstring&,double scale)const;void render(HDC,const std::wstring&,int x,int y,double scale,unsigned color)const;
 };
 class ExplorerModelPreview {
 public:

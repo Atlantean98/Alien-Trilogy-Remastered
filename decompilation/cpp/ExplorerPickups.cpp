@@ -1,3 +1,4 @@
+#include "ExplorerSaveState.h"
 #include "ExplorerPickups.h"
 #include "PickupRuntime.h"
 #include "ProjectileRuntime.h"
@@ -107,3 +108,13 @@ void ExplorerPickups::crateDrop(unsigned object,unsigned index){
 }
 
 void ExplorerPickups::networkMessages(const std::vector<QueuedMessage>& value){if(value.size()>4)throw std::runtime_error("Invalid co-op pickup messages");for(auto& entry:value)if(entry.text.size()>128||entry.length!=entry.text.size()||entry.age>entry.length+40)throw std::runtime_error("Invalid co-op pickup message age");messages=value;syncMessageTable();}
+
+void ExplorerPickups::saveState(trilogy::coop::Writer& w)const{
+ w.pod(unsigned(messages.size()));for(const auto& message:messages){explorer_state::text(w,message.text);w.pod(message.length);w.pod(message.age);}
+ w.pod(collected);w.pod(lastKind);w.pod(lastX);w.pod(lastZ);
+}
+void ExplorerPickups::loadState(trilogy::coop::Reader& r){
+ const auto count=r.pod<unsigned>();if(count>64)throw std::runtime_error("Invalid save state");messages.clear();
+ for(unsigned i=0;i<count;++i){QueuedMessage message;message.text=explorer_state::text(r);message.length=r.pod<unsigned>();message.age=r.pod<unsigned>();messages.push_back(message);}
+ collected=r.pod<unsigned>();lastKind=r.pod<unsigned>();lastX=r.pod<int>();lastZ=r.pod<int>();
+}

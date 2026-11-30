@@ -13,17 +13,21 @@ struct ExplorerTextureRect {unsigned page{},x{},y{},width{},height{};};
 class ExplorerTextures {
 public:
     void load(const std::filesystem::path&,int transparentIndex=-1);
+    ExplorerTextures()=default;ExplorerTextures(const ExplorerTextures&)=default;ExplorerTextures& operator=(const ExplorerTextures&)=default;
+    ~ExplorerTextures();   // lets go of its pages' HD images (ExplorerHdTextures.h)
     const ExplorerTextureRect* rect(unsigned index)const{return index<rects.size()?&rects[index]:nullptr;}
     unsigned pixel(unsigned page,int x,int y)const;
     std::vector<ExplorerTextureRect> rects;
     std::map<unsigned,std::vector<unsigned>> pages;
 };
 struct ExplorerDoor {unsigned record{},cell{},rotation{},lock{},hold{},baseAttribute{};int x{},z{},floor{},ceiling{};float amount{},previous{};unsigned remaining{};bool target{};std::vector<unsigned> cells;};
+namespace trilogy::coop {struct Writer;struct Reader;}
 class ExplorerDoors {
 public:
     void load(trilogy::original::PlayerControlMemory,int travel=1376);
     void tick(trilogy::original::PlayerControlMemory,int playerX,int playerZ,const std::function<bool(const ExplorerDoor&)>& extra={});
     std::vector<ExplorerDoor> entries;unsigned opened{},closed{};
+    void saveState(trilogy::coop::Writer&)const;void loadState(trilogy::coop::Reader&);   // save states (ExplorerSaveState.h)
 };
 
 std::vector<unsigned char> explorerDecodeFrame(const std::vector<unsigned char>&,unsigned,unsigned);
