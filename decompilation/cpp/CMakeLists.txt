@@ -50,8 +50,10 @@ if(WIN32)
     # The game's icon: tools/package/icon.ico when you have it locally (the original game's; git-ignored, never
     # published in the repository), else the project's own tools/package/public-icon.ico.
     enable_language(RC)
+    # Release downloads build with -DTRILOGY_PUBLIC_ICON=ON, so the original's icon never ships inside the game.
+    option(TRILOGY_PUBLIC_ICON "Use the project's own icon even when the original's is present (release downloads)" OFF)
     set(TRILOGY_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/package/icon.ico")
-    if(NOT EXISTS "${TRILOGY_ICON}")
+    if(TRILOGY_PUBLIC_ICON OR NOT EXISTS "${TRILOGY_ICON}")
         set(TRILOGY_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/package/public-icon.ico")
     endif()
     file(WRITE "${CMAKE_BINARY_DIR}/game_icon.rc" "1 ICON \"${TRILOGY_ICON}\"\n")

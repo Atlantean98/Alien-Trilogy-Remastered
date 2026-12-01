@@ -71,6 +71,7 @@ bool ExplorerLogic::action(PlayerControlMemory m,ExplorerDoors& doors,unsigned i
             if(m.w(counter))m.w(counter,m.w(counter)-1);
         }else counted[target]=true;
     }
+    if(ok)pressed.insert(pressed.end(),armed.begin(),armed.end());
     armed.clear();return ok;
 }
 bool ExplorerLogic::runAction(PlayerControlMemory m,ExplorerDoors& doors,unsigned index,bool use,unsigned activator){
@@ -95,7 +96,7 @@ bool ExplorerLogic::runCommands(PlayerControlMemory m,ExplorerDoors& doors,unsig
             if(!(m.b(Doors+target*32+24)&24)&&m.b(Doors+target*32+27)>=m.b(Doors+target*32+26)){if(op==6)open(doors,target);success=true;break;}unsigned result=op==1?incrementDoorUnlock(m,delta,target,service):requestDoorOpen(m,delta,target,service);if(!result){message=L"Power or another switch is required";return false;}if(m.b(Doors+target*32+27)>=m.b(Doors+target*32+26)){open(doors,target);if(op==1&&!(m.b(Doors+target*32+24)&64))powered[target]=true;}success=true;break;}
         case 2:if(alreadyInCell||target>=m.w(0xa0c1c))return false;if(triggerPickup)triggerPickup(delta,target);success=true;break;
         case 3:if(alreadyInCell||target>=m.w(0xa0c1a))return false;if(spawnEnemy)spawnEnemy(delta,target);success=true;break;
-        case 4:if(!use||target>=m.w(0xa0c1e))return false;if(!activateMapObject(m,target,delta,service)){auto kind=m.b(Objects+target*40+24);message=(kind==22||kind==26)&&!panelOn(m,target)&&!m.w(0xa0ad2)?L"Battery required":L"Panel already activated";return false;}++activated;armed.push_back(target);success=true;break;
+        case 4:if(!use||target>=m.w(0xa0c1e))return false;if(reusingPowered&&panelOn(m,target)){success=true;break;}if(!activateMapObject(m,target,delta,service)){auto kind=m.b(Objects+target*40+24);message=(kind==22||kind==26)&&!panelOn(m,target)&&!m.w(0xa0ad2)?L"Battery required":L"Panel already activated";return false;}++activated;armed.push_back(target);success=true;break;
         case 5:case 7:{if(alreadyInCell||target>=lifts.size())return false;auto& lift=lifts[target];if(lift.moving||lift.remaining||lift.progress>=lift.threshold||(op==5&&int(lift.progress)<int(lift.threshold)-1)){message=L"Lift requires another switch";return false;}lift.progress=static_cast<unsigned char>(lift.progress+delta);if(lift.progress>=lift.threshold&&!(lift.flags&128)){lift.flags|=128;m.w(0xa0b2a,m.w(0xa0b2a)+1);}if(lift.progress>=lift.threshold){lift.targetHigh=!lift.atHigh;lift.moving=true;if(sound)sound(94);}success=true;break;}
         case 9:if(alreadyInCell)return false;if(textureChange)textureChange(delta,target);success=true;break;
         case 255:break;
@@ -108,9 +109,10 @@ bool ExplorerLogic::runCommands(PlayerControlMemory m,ExplorerDoors& doors,unsig
 }
 std::wstring ExplorerLogic::use(PlayerControlMemory m,ExplorerDoors& doors,int x,int y,int z,int yaw){
     message.clear();double angle=yaw*6.283185307179586/4096,fx=-std::sin(angle),fz=std::cos(angle),best=1100;const ExplorerPanel* selected=nullptr;
-    for(auto& panel:panels){double dx=panel.x-x,dz=panel.z-z,d=std::hypot(dx,dz),facing=panel.rotation*6.283185307179586/8;if(panel.kind!=32&&(-dx*std::sin(facing)+dz*std::cos(facing))<0)continue;if(d<best&&std::abs(y-panel.y)<1024&&(d<350||(dx*fx+dz*fz)/std::max(1.,d)>.55)&&lineOfSight(m,x,z,panel.x,panel.z)){best=d;selected=&panel;}}
+    for(auto& panel:panels){double px=panel.x,pz=panel.z;if(panel.hasFoot){const double ax=panel.footX-panel.x,az=panel.footZ-panel.z,length=ax*ax+az*az;const double t=length>0?std::clamp(((x-panel.x)*ax+(z-panel.z)*az)/length,0.,1.):0.;px=panel.x+ax*t;pz=panel.z+az*t;}double dx=px-x,dz=pz-z,d=std::hypot(dx,dz),facing=panel.rotation*6.283185307179586/8;if(panel.kind!=32&&(-dx*std::sin(facing)+dz*std::cos(facing))<0)continue;if(d<best&&std::abs(y-panel.y)<1024&&(d<350||(dx*fx+dz*fz)/std::max(1.,d)>.55)&&lineOfSight(m,x,z,int(px),int(pz))){best=d;selected=&panel;}}
     // 0x36950: an already-latched panel returns silently, without another cue.
-    if(selected){if(panelOn(m,selected->index))return {};auto i=panelAction(m,selected->index);if(!i)return L"No action linked to this panel";if(action(m,doors,i,true))return L"Panel activated";return message.empty()?L"Panel inactive":message;}
+    if(selected){if(panelOn(m,selected->index)){const auto kind=m.b(Objects+selected->index*40+24);
+        if(kind!=22&&kind!=26)return {};message.clear();if(reusePoweredPanel(m,doors,selected->index))return L"Panel activated";return message;}auto i=panelAction(m,selected->index);if(!i)return L"No action linked to this panel";if(action(m,doors,i,true))return L"Panel activated";return message.empty()?L"Panel inactive":message;}
     best=1400;unsigned chosen=unsigned(doors.entries.size());for(unsigned i=0;i<doors.entries.size();++i){auto& d=doors.entries[i];double dx=d.x-x,dz=d.z-z,dist=std::hypot(dx,dz);if(dist<best&&(dist<400||(dx*fx+dz*fz)/std::max(1.,dist)>.55)){chosen=i;best=dist;}}
     if(chosen<doors.entries.size()){
         if(powered[chosen]){open(doors,chosen);if(sound)sound(42);return L"Door activated";}
@@ -142,6 +144,11 @@ std::wstring ExplorerLogic::tick(PlayerControlMemory m,ExplorerDoors& doors,int 
     return result;
 }
 
+bool ExplorerLogic::reusePoweredPanel(PlayerControlMemory m,ExplorerDoors& doors,unsigned index){
+    if(index>=m.w(0xa0c1e)||!panelOn(m,index))return false;const auto kind=m.b(Objects+index*40+24);if(kind!=22&&kind!=26)return false;
+    const auto i=panelAction(m,index);if(!i||i>=actionCount)return false;
+    reusingPowered=true;const bool ok=runCommands(m,doors,m.b(actions+i*4+1),true,false);reusingPowered=false;return ok;
+}
 unsigned ExplorerLogic::panelAction(PlayerControlMemory m,unsigned index)const{
     // Some repeatable lift actions include a panel command after prerequisite
     // checks. The panel's own activation action starts with that object.

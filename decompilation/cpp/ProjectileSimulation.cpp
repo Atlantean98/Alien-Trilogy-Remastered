@@ -50,7 +50,8 @@ void damageEntity(Mem m,unsigned e,std::uint16_t damage,std::uint16_t lethalFlag
         if(kind==2&&(nextGameRandom(m)&1))effect(m,f,0x560a4,30);
         if(kind>=2&&kind<=14&&kind!=7&&kind!=10&&lethalFlags)m.b(e+0x6c,m.b(e+0x6c)|32);
         effect(m,f,0x30518,e);
-    }else effect(m,f,0x30ac0,e);
+    }else if(reducedEnemyPain&&(nextGameRandom(m)&3)){auto kind=m.b(e+0x74);if(kind!=8&&kind!=9)m.w(e+0x4e,kind==7?18:16);}
+    else effect(m,f,0x30ac0,e);
 }
 void emitEntityHitEffect(Mem m,unsigned e,unsigned p,const Service& f) {
     auto kind=m.b(e+0x74);if(kind<1||kind>14)return;

@@ -53,7 +53,8 @@ std::wstring quote(const std::wstring& value) {
     return out.append(slashes * 2, L'\\') + L"\"";
 }
 bool imported() { return fs::exists(game / "GameData/package-ready.txt") && fs::exists(game / "GameData/PS1/CD/SLUS_000.07"); }
-bool hasMovies() { std::error_code e; return fs::exists(game / "GameData/PS1/Movies/INTRO.fmv", e); }
+// The cinematics: the disc's own movie files (the game plays them itself), or an older import's FFmpeg-decoded ones.
+bool hasMovies() { std::error_code e; return fs::exists(game / "GameData/PS1/Movies/INTRO.STR", e) || fs::exists(game / "GameData/PS1/Movies/INTRO.fmv", e); }
 unsigned renderer() { auto i = SendMessageW(rendererBox, CB_GETCURSEL, 0, 0); return i >= 0 && i < 4 ? unsigned(i) : 0; }
 void status(const std::wstring& text, int percent) { SetWindowTextW(statusBox, text.c_str()); SendMessageW(progressBar, PBM_SETPOS, percent, 0); }
 void controls() {
@@ -64,7 +65,7 @@ void controls() {
 void idleStatus() {
     if (imported())
         status(hasMovies() ? L"Your disc is imported. Choose a renderer, then PLAY."
-                           : L"Your disc is imported (without the cinematics - FFmpeg was not installed). Choose a renderer, then PLAY.", 100);
+                           : L"Your disc is imported, without the cinematics. Choose RE-IMPORT DISC to add them (nothing to install), or choose a renderer, then PLAY.", 100);
     else
         status(L"To play, select your own disc image: Alien Trilogy for PlayStation, NTSC-U (USA), SLUS-00007, dumped as BIN/CUE.\r\n"
                L"Choose its .cue or .chd file, or drop it onto this window. See README.md for help.", 0);
@@ -150,7 +151,7 @@ void tick() {
             controls();
             if (code == 0 && imported()) {
                 idleStatus();
-                if (!hasMovies()) MessageBoxW(window, L"Your disc is imported and the game is ready.\n\nThe cinematics were skipped because FFmpeg is not installed. To add them, install FFmpeg (see README.md) and choose RE-IMPORT DISC.", TrilogyTitle, MB_OK | MB_ICONINFORMATION);
+                if (!hasMovies()) MessageBoxW(window, L"Your disc is imported and the game is ready, but its cinematics could not be copied. See game\\import.log for details, and try RE-IMPORT DISC.", TrilogyTitle, MB_OK | MB_ICONINFORMATION);
             } else {
                 auto error = wide(read(game / "import_error.txt"));
                 if (error.empty()) error = L"The import did not finish. See game\\import.log for details.";

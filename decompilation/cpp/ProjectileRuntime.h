@@ -4,6 +4,9 @@
 namespace trilogy::original {
 inline constexpr std::uint16_t PerchedQueenDamageGate = 65535;
 std::uint32_t nextGameRandom(PlayerControlMemory); // 0x100ec
+// Options > Difficulty > Enemy flinching: Reduced. The original sends an enemy into pain on every hit that doesn't kill
+// it, so steady fire keeps it stunned. Reduced: one hit in four, the others keep only the pain's damage cooldown.
+inline bool reducedEnemyPain=false;
 void resetProjectilePool(PlayerControlMemory); // 0x2a2bc
 std::uint32_t acquireProjectile(PlayerControlMemory); // 0x2a32c
 void releaseProjectile(PlayerControlMemory,std::uint32_t); // 0x2a2a4

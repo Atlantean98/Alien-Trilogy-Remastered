@@ -15,12 +15,18 @@ You don't need to build anything to play:
    SLUS-00007, dumped as BIN/CUE), and wait for the import.
 3. Click **PLAY**.
 
-The release's `README.md` covers the requirements, the optional FFmpeg step for the cinematics, controls and
+The release's `README.md` covers the requirements, controls and
 troubleshooting. No game files are included in the release or in this repository.
 
 **On Linux or the Steam Deck?** There's no native Linux version yet (it's planned once the Windows version is
 finished), but the Windows version runs well through Proton GE. The release's `README.md` has a *Playing on Linux*
 section with the steps.
+
+**Antivirus warning?** A few antivirus engines (4 of 66 on VirusTotal for v0.9.5-beta) flag the release with generic
+heuristic labels such as "GenKryptik". It's a false positive. New programs that aren't code-signed often trip these,
+especially ones that unpack files, as the launcher does from your disc. The rest report it clean, every release is built
+from the source in this repository, and the detections have been reported to the vendors. Only download the game from
+this repository's [Releases](../../releases) page.
 
 To build it yourself instead, see [Getting started](#getting-started) below.
 

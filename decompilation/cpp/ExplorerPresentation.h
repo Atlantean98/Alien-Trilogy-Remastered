@@ -9,7 +9,9 @@ public:
  int width(const std::wstring&,double scale)const;
  void paragraph(HDC,const std::wstring&,int x,int y,double scale,unsigned color=0xffffff)const;
  void draw(HDC,const std::wstring&,int x,int y,double scale,unsigned color=0xffffff)const;
- void box(HDC,const std::wstring&,RECT,double scale,unsigned color=0xffffff,bool center=false)const;
+ // Wraps text into the box; skip drops that many lines off the top (scrolling). Returns the lines the whole text makes.
+ int box(HDC,const std::wstring&,RECT,double scale,unsigned color=0xffffff,bool center=false,int skip=0)const;
+ int lineHeight(double scale)const{return std::max(1,int((glyphHeight+2)*scale));}
  void shadow(HDC dc,const std::wstring& text,int x,int y,double scale,unsigned color=0xffffff)const{draw(dc,text,x+std::max(1,int(scale)),y+std::max(1,int(scale)),scale,0);draw(dc,text,x,y,scale,color);}
  bool ps1()const{return ps1Font;}
  std::wstring dump(const std::wstring& letters)const; void dumpRange(HDC,unsigned first,unsigned last,int x,int y,double scale)const;   // development: atlas glyphs by index   // development: each glyph's native pixels as digits 0-9

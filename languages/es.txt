@@ -894,8 +894,8 @@ Choose a new keyboard or mouse input for this action.
 Press a key or mouse button. Esc cancels.
 = Pulsa una tecla o botón. Esc cancela.
 
-Adjust how fast the camera turns when you move the mouse.
-= Velocidad de giro de la cámara con el ratón.
+Adjust how fast the camera turns when you move the mouse. Go below 1.0 for high-DPI mice.
+= Velocidad de giro de la cámara con el ratón. Baja de 1.0 para ratones de muchos DPI.
 
 Reverse vertical mouse look.
 = Invertir el eje vertical del ratón.
@@ -1209,6 +1209,87 @@ Look (hold)
 Look up and down with the mouse or right stick. Off is the original: hold Look (hold) and use Forward/Back.
 = Mira arriba y abajo con el ratón o el stick derecho. «No» es el original: mantén «Mirar» y usa Avanzar/Retroceder.
 
+CRT filter: Off
+= Filtro CRT: no
+
+CRT filter: Game
+= Filtro CRT: juego
+
+CRT filter: Map
+= Filtro CRT: mapa
+
+CRT filter: Both
+= Filtro CRT: ambos
+
+CRT filter
+= Filtro CRT
+
+Scanlines and a tube's soft edges over the game, the Auto Mapper or both, like an old TV.
+= Líneas de escaneo y los bordes suaves de un tubo sobre el juego, el mapa o ambos, como una tele antigua.
+
+Draw distance: Original
+= Distancia de visión: original
+
+Draw distance: Far
+= Distancia de visión: lejos
+
+Draw distance: Farther
+= Distancia de visión: más lejos
+
+Draw distance: Farthest
+= Distancia de visión: máxima
+
+Draw distance
+= Distancia de visión
+
+How far the levels stay lit before fading to black. Original is the original game's short fade.
+= Hasta dónde siguen iluminados los niveles antes de fundirse a negro. «Original» es el fundido corto del juego original.
+
+Always run: On
+= Correr siempre: sí
+
+Always run: Off
+= Correr siempre: no
+
+Always run
+= Correr siempre
+
+Run without holding Sprint. Holding Sprint then walks instead.
+= Corre sin mantener «Correr». Mantenerlo hace entonces caminar.
+
+Enemy flinching: Original
+= Retroceso enemigo: original
+
+Enemy flinching: Reduced
+= Retroceso enemigo: reducido
+
+Enemy flinching
+= Retroceso enemigo
+
+Reduced: enemies flinch on one hit in four instead of every hit, so steady fire can't keep them stunned. Damage is unchanged.
+= «Reducido»: los enemigos retroceden en uno de cada cuatro impactos en vez de en cada uno, el fuego continuo ya no los paraliza. El daño no cambia.
+
+Mouse 4
+= Botón 4
+
+Mouse 5
+= Botón 5
+
+Wheel up
+= Rueda arriba
+
+Wheel down
+= Rueda abajo
+
+Restart Mission
+= Reiniciar misión
+
+Start this mission again from its entrance, with the equipment you brought into it.
+= Empieza esta misión desde el principio, con el equipo que tenías al entrar.
+
+Scroll the briefing with Up/Down or the mouse wheel.
+= Desplaza el informe con Arriba/Abajo o la rueda del ratón.
+
 Record replays: On
 = Grabar repeticiones: sí
 
@@ -1277,6 +1358,45 @@ Brightness
 
 # (original)
 = # (original)
+
+Contrast
+= Contraste
+
+Gamma
+= Gamma
+
+Highlights
+= Luces
+
+Midtones
+= Medios tonos
+
+Shadows
+= Sombras
+
+OK
+= OK
+
+Stretch or soften the difference between dark and light. 0 is the original.
+= Acentúa o suaviza la diferencia entre oscuro y claro. 0 es el original.
+
+Lift or deepen the middle of the range without touching black and white. 0 is the original.
+= Aclara u oscurece el centro de la gama sin tocar el negro ni el blanco. 0 es el original.
+
+Brighten or dim the lightest parts. 0 is the original.
+= Aclara o atenúa las partes más claras. 0 es el original.
+
+Brighten or dim the middle shades. 0 is the original.
+= Aclara o atenúa los medios tonos. 0 es el original.
+
+Lift or deepen the darkest parts. 0 is the original.
+= Aclara u oscurece las partes más oscuras. 0 es el original.
+
+Keep these settings and return to Graphics.
+= Guarda estos ajustes y vuelve a Gráficos.
+
+Brightness, contrast, gamma, highlights, midtones and shadows, with the game shown live as you change them.
+= Brillo, contraste, gamma, luces, medios tonos y sombras, con el juego visible en directo mientras los cambias.
 
 Make the levels lighter or darker. 5 is the original; the HUD stays as it is.
 = Aclara u oscurece los niveles. 5 es el original; la interfaz no cambia.

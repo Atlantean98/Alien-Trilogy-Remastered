@@ -77,7 +77,7 @@ void moveEnemy(Mem m,unsigned e,const PlayerControlService& f,bool preciseCrowd,
         else if(y<m.s(e+0x5a)+32){m.w(e+0x32,0);y=word(m.w(e+0x5a)+32);}
         else{m.w(e+0x32,m.w(e+0x32)-12);if(!m.w(e+0x32))m.w(e+0x32,0xfff4);}
     }
-    if(m.b(e+0x6f)<7&&(!preciseCrowd||m.b(m.d(e+0x78)+4)==m.b(e+0x70)))
+    if(m.b(e+0x6f)<7&&(!preciseCrowd||m.b(m.d(e+0x78)+4)==m.b(e+0x70)))   // (the PlayStation's "below 6" at 0x8002cc4c is the same rule: it numbers states one lower, its pain is 5)
         m.b(m.d(e+0x78)+12,0);
     // Collision reads occupancy directly from memory. Clearing it does not change the height snapshot.
     if(m.w(e+0x30))x=collide(m,e,x,z,y,false,g.grid,preciseCrowd,allowQueenOverlap);

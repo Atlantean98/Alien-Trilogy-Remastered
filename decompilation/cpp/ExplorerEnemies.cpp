@@ -61,7 +61,7 @@ ExplorerEnemies::ExplorerEnemies(Mem mem,const std::filesystem::path& path):m(me
     services=withEnemyAI(common);
     survivalServices=withEnemyAI(common,true);
 }
-void ExplorerEnemies::initialize(unsigned difficulty){
+void ExplorerEnemies::initialize(unsigned difficulty){hatchRescued.clear();homeWait.clear();
     ventOriginCells.clear();
     // Host-owned pools do not overlap original globals, MAP0 or each other.
     std::fill(m.bytes.begin()+0x300000,m.bytes.begin()+0x308000,0);std::fill(m.bytes.begin()+0x310000,m.bytes.begin()+0x312000,0);
@@ -88,6 +88,23 @@ bool ExplorerEnemies::clearSegment(unsigned e,int ax,int az,int bx,int bz,bool f
         }
     }return true;
 }
+// A leap at the player needs no crate, barrel or other object in the way (their cells hold their kind, 20 and up; 255 is the player): seeing
+// over one is fine, but the leap would only hit it, fall back and go again (crate hatchlings walled in by their stack).
+// A pod (panel kind 32) on or next to this cell: the blocked mark there is the pod's, not a vent's or a crack's.
+bool ExplorerEnemies::podBeside(unsigned cell)const{
+    const unsigned w=m.w(0xa0c30),index=(cell-m.d(0xa0c40))/16,cx=index%w,cz=index/w;
+    for(unsigned i=0;i<m.w(0xa0c1e);++i){const unsigned raw=m.d(0xa0c58)+i*16;if(m.b(raw+2)!=32)continue;   // the map's object table: pods keep no cell in the pool
+        if(std::abs(int(m.b(raw))-int(cx))<=2&&std::abs(int(m.b(raw+1))-int(cz))<=2)return true;}
+    return false;
+}
+bool ExplorerEnemies::openLeap(unsigned e,const Vec3s& target)const{
+    const int ax=m.s(e)+m.w(0xa0c34),az=m.s(e+4)+m.w(0xa0c36),bx=target[0]+m.w(0xa0c34),bz=target[2]+m.w(0xa0c36);
+    const unsigned width=m.w(0xa0c30),height=m.w(0xa0c32),grid=m.d(0xa0c40),own=m.d(e+0x78);
+    const int count=std::max(1,std::max(std::abs(bx-ax),std::abs(bz-az))/64);
+    for(int i=1;i<=count;++i){const int x=ax+(bx-ax)*i/count,z=az+(bz-az)*i/count;if(x<0||z<0||unsigned(x>>9)>=width||unsigned(z>>9)>=height)return false;
+        const unsigned cell=grid+((unsigned(z)>>9)*width+(unsigned(x)>>9))*16;if(cell!=own&&m.b(cell+12)>=20&&m.b(cell+12)!=255)return false;}
+    return true;
+}
 bool ExplorerEnemies::sight(unsigned e,int yaw,unsigned distance,bool footprint)const{
     if(distance>(footprint?8192u:5461u))return false;auto v=rotateVector({0,static_cast<short>((yaw+2048)&4095),0},{0,0,static_cast<short>(distance)},sine);
     int x=m.s(e)+m.w(0xa0c34),z=m.s(e+4)+m.w(0xa0c36);return clearSegment(e,x,z,x+v[0],z+v[2],footprint);
@@ -104,7 +121,9 @@ bool ExplorerEnemies::navigate(unsigned e,bool recovering){
     const size_t cells=size_t(width)*size_t(height);if(parent.size()<cells){parent.resize(cells);seen.resize(cells,0);}if(++stamp==0){std::fill(seen.begin(),seen.end(),0u);stamp=1;}
     auto visited=[&](int c){return seen[c]==stamp;};auto visit=[&](int c,int from){seen[c]=stamp;parent[c]=from;};
     auto grid=m.d(0xa0c40);q.clear();size_t head=0;int start=sz*width+sx,target=tz*width+tx;visit(start,start);q.push_back(start);
-    while(head<q.size()&&!visited(target)){int cell=q[head++];for(auto [dx,dz]:std::initializer_list<std::pair<int,int>>{{1,0},{-1,0},{0,1},{0,-1}}){int x=cell%width+dx,z=cell/width+dz;if(!valid(x,z))continue;int next=z*width+x;if(visited(next))continue;auto p=grid+next*16,old=grid+cell*16;int delta=int(m.b(p+11))-int(m.b(old+11));auto attr=m.b(p+10);if(recovering&&cell==start&&next!=target&&m.b(p+12)&&m.b(p+4)!=m.b(e+0x70)&&!(allowQueenOverlap&&m.b(p+12)==7))continue;if((attr>=20&&attr<45)||delta>8||delta<-32||int(m.b(p+13))-int(m.b(p+11))<(m.s(e+10)+63)/32)continue;visit(next,cell);q.push_back(next);}}
+    // Cells an object stands on (crates, barrels, lockers: their kind, 20 and up) are as solid to a crawler as walls, so the
+    // route goes round them instead of into them (a released crate hatchling walked back into the rest of its stack).
+    while(head<q.size()&&!visited(target)){int cell=q[head++];for(auto [dx,dz]:std::initializer_list<std::pair<int,int>>{{1,0},{-1,0},{0,1},{0,-1}}){int x=cell%width+dx,z=cell/width+dz;if(!valid(x,z))continue;int next=z*width+x;if(visited(next))continue;auto p=grid+next*16,old=grid+cell*16;int delta=int(m.b(p+11))-int(m.b(old+11));auto attr=m.b(p+10);if(recovering&&cell==start&&next!=target&&m.b(p+12)&&m.b(p+4)!=m.b(e+0x70)&&!(allowQueenOverlap&&m.b(p+12)==7))continue;if((attr>=20&&attr<45)||(m.b(p+12)>=20&&m.b(p+12)!=255&&next!=target)||delta>8||delta<-32||int(m.b(p+13))-int(m.b(p+11))<(m.s(e+10)+63)/32)continue;visit(next,cell);q.push_back(next);}}
     if(!visited(target))return false;int next=target;while(parent[next]!=start&&next!=start)next=parent[next];
     int x=next%width*512+256,z=next/width*512+256;
     if(start==target){x=m.s(0xa0a48)+m.w(0xa0c34);z=m.s(0xa0a4c)+m.w(0xa0c36);}
@@ -441,24 +460,61 @@ void ExplorerEnemies::tick(const Vec3s& initialPosition,unsigned healthValue){
         // recovery flag set, otherwise preventing a second attack/latch decision.
         if(callback==0x33cc8&&m.b(e+0x74)==2&&m.b(e+0x6f)<7&&m.s(e+0x58)>0&&healthValue&&!attached()){
             double distance=std::hypot(double(m.s(e)-position[0]),double(m.s(e+4)-position[2]));
-            if(distance<=768&&std::abs(m.s(e+2)-position[1])<=1024&&clearSegment(e,m.s(e)+m.w(0xa0c34),m.s(e+4)+m.w(0xa0c36),position[0]+m.w(0xa0c34),position[2]+m.w(0xa0c36),false)){
+            // Close (the original's band 0) it latches on; further out, up to its attack range and with a clear view, the
+            // original leaps and bites instead (0x336d0 picks which by the band), once its attack cooldown has run out.
+            // Only on the ground (a crate hatchling is still in the air from its jump out) and once its last attack's cooldown has
+            // run out: else it latched on mid-air, out of reach, and hung there, or restarted its attack every tick.
+            const bool ready=!m.w(e+0x32)&&!m.d(e+0x68);
+            // Placed in a vent or crack in the wall, it crawls out before it attacks, as in the original (no leap from inside the
+            // hole, out of which it fell back stuck): every attack waits while it's still in its placed cell, unless the player
+            // is right at the opening to latch on to.
+            const auto record=m.d(0x2365d4)+m.b(e+0x77)*20u;const unsigned here=(m.d(e+0x78)-m.d(0xa0c40))/16;
+            bool home=here==unsigned(m.b(record+2))*m.w(0xa0c30)+m.b(record+1)&&distance>600&&m.s(e+2)-position[1]<=256;   /* (a raised alcove leaps down instead) */
+            {auto& waited=homeWait[e];waited=home&&m.b(e+0x6f)==2?waited+1:0;if(waited>45)home=false;}   // no way to crawl out: it leaps after all
+            if(home&&m.b(e+0x6f)<5&&m.d(e+0x68)<2)m.d(e+0x68,2);
+            const bool leapRange=ready&&!home&&distance>1024&&distance<=m.s(e+0x4a)&&m.b(e+0x6f)!=5;
+            // (and, as the original, it doesn't decide again in the middle of a leap: the leap lands, bites or misses, first)
+            if(((ready&&!home&&distance<=768&&m.b(e+0x6f)!=5)||leapRange)&&std::abs(m.s(e+2)-position[1])<=1024&&clearSegment(e,m.s(e)+m.w(0xa0c34),m.s(e+4)+m.w(0xa0c36),position[0]+m.w(0xa0c34),position[2]+m.w(0xa0c36),false)&&openLeap(e,position)){
                 updateEnemyPlayerDistance(m,e);auto yaw=yawBetweenPoints(m,e,0xa0a48);m.w(e+0x42,yaw);m.w(e+0x44,yaw);m.b(e+0x6c,m.b(e+0x6c)&0xfb);updateEnemyFacing(m,e,services);beginEnemyAttack(m,t,e,services);callback=m.d(t+4);
             }
         }
         // The provisional pathfinder rejected large drops before the recovered
         // attack could launch. Give a grounded, nearby hugger on a raised ledge
         // its normal recovered leap, retaining original velocity/gravity/collision.
-        if(callback==0x33cc8&&m.b(e+0x74)==2&&m.b(e+0x6f)<5&&m.s(e+0x58)>0&&!m.w(e+0x32)&&!m.d(e+0x68)){
+        if(callback==0x33cc8&&(m.b(e+0x74)==2||m.b(e+0x74)==3)&&m.b(e+0x6f)<5&&m.s(e+0x58)>0&&!m.w(e+0x32)&&!m.d(e+0x68)){   // chestbursters too
             int elevation=m.s(e+2)-position[1];double distance=std::hypot(double(m.s(e)-position[0]),double(m.s(e+4)-position[2]));
-            if(elevation>256&&elevation<=4096&&distance>256&&distance<=2048&&clearSegment(e,m.s(e)+m.w(0xa0c34),m.s(e+4)+m.w(0xa0c36),position[0]+m.w(0xa0c34),position[2]+m.w(0xa0c36),false)){
+            if(elevation>256&&elevation<=4096&&distance>256&&distance<=2048&&clearSegment(e,m.s(e)+m.w(0xa0c34),m.s(e+4)+m.w(0xa0c36),position[0]+m.w(0xa0c34),position[2]+m.w(0xa0c36),false)&&openLeap(e,position)){
                 updateEnemyPlayerDistance(m,e);auto yaw=yawBetweenPoints(m,e,0xa0a48);m.w(e+0x42,yaw);m.w(e+0x44,yaw);m.b(e+0x6c,m.b(e+0x6c)&0xfb);updateEnemyFacing(m,e,services);beginEnemyAttack(m,t,e,services);++ledgeLeaps;
             }
+        }
+        // Only where it hatched (before its first leap or attack has ended, which sets flag 4): plain floor carries the same
+        // blocked mark in places, and a hatchling crawling over it leapt again and again until it reached the player.
+        // A facehugger or chestburster hatched inside something solid (a pod's cells, which the map blocks, or a crate):
+        // the level script spawns it there with no way out, so it leaps clear to the nearest open floor beside it, the
+        // jump crateEnemy gives the original's crate hatchlings, and then crawls after the player as usual.
+        if(callback==0x33cc8&&(m.b(e+0x74)==2||m.b(e+0x74)==3)&&m.s(e+0x58)>0&&m.b(e+0x6f)<7&&!m.w(e+0x32)&&!(m.b(e+0x6c)&4)&&m.d(e+0x78)&&(((m.b(m.d(e+0x78)+7)&0x80)&&podBeside(m.d(e+0x78)))||m.b(m.d(e+0x78)+12)>=0x14)){   // solid, or standing on an object (a crate's cell)
+            const unsigned w=m.w(0xa0c30),h=m.w(0xa0c32),cell=(m.d(e+0x78)-m.d(0xa0c40))/16,cx=cell%w,cz=cell/w;int best=-1;double bestScore=1e18;
+            for(int ring=1;ring<=2&&best<0;++ring)for(int dz=-ring;dz<=ring;++dz)for(int dx=-ring;dx<=ring;++dx){if(std::max(std::abs(dx),std::abs(dz))!=ring)continue;   // next to it first, then two cells out
+const int nx=int(cx)+dx,nz=int(cz)+dz;if(nx<0||nz<0||nx>=int(w)||nz>=int(h))continue;
+                const auto c=m.d(0xa0c40)+(unsigned(nz)*w+unsigned(nx))*16;if((m.b(c+7)&0x80)||m.b(c+10)>=20||m.b(c+12)||m.b(c+13)<=m.b(c+11))continue;
+                const double tx=nx*512+256-m.w(0xa0c34),tz=nz*512+256-m.w(0xa0c36),score=std::hypot(tx-position[0],tz-position[2]);if(score<bestScore){bestScore=score;best=nz*int(w)+nx;}}
+            if(best>=0&&hatchRescued.contains(e)){   // its leap didn't clear it: it steps onto that floor instead (once, no animation)
+                const unsigned old=m.d(e+0x78),cellAddress=m.d(0xa0c40)+unsigned(best)*16;if(m.b(old+12)==m.b(e+0x74))m.b(old+12,0);
+                m.w(e,unsigned((best%int(w))*512+256-m.w(0xa0c34)));m.w(e+4,unsigned((best/int(w))*512+256-m.w(0xa0c36)));m.w(e+2,unsigned(m.b(cellAddress+11)*32));
+                m.d(e+0x78,cellAddress);m.b(e+0x76,m.b(cellAddress+6));m.b(cellAddress+12,m.b(e+0x74));m.b(cellAddress+4,m.b(e+0x70));m.b(e+0x6f,2);best=-1;
+            }
+            if(best>=0){hatchRescued.insert(e);const double tx=(best%int(w))*512+256-m.w(0xa0c34),tz=(best/int(w))*512+256-m.w(0xa0c36);
+                const unsigned yaw=unsigned(std::lround(std::atan2(-(tx-m.s(e)),double(tz-m.s(e+4)))*4096/(2*3.141592653589793)))&4095;
+                m.w(e+0x42,yaw);m.w(e+0x44,yaw);m.b(e+0x6d,(yaw+256)/512%8);m.b(e+0x6e,m.b(e+0x6d));m.b(e+0x6c,m.b(e+0x6c)|2);m.w(e+0x52,0);
+                const double gap=std::hypot(tx-m.s(e),tz-m.s(e+4));applyEntityKnockback(m,e,yaw,gap>700?96:64);startEntityAnimation(m,e,m.b(e+0x74)==2?10:12);m.w(e+0x32,96);m.b(e+0x6f,5);++hatchLeaps;}
         }
         // Generic enemies, eggs, Queens and colonists own their task timers.
         // Remaining unsupported tasks retain their animation/display fallback.
         if(callback!=0x33cc8&&callback!=0x35088&&callback!=0x355d4&&callback!=0x35ebc&&callback!=0x3032c&&m.w(e+0x4e))m.w(e+0x4e,m.w(e+0x4e)-1);
         if(m.b(e+0x74)>=16&&m.b(e+0x74)<=19)tickVent(t);else if(callback==0x3032c)tickAttachment(t);else if(callback==0x33cc8||callback==0x35088||callback==0x355d4||callback==0x35ebc)(survivalMovement?survivalServices:services)(m,callback,t,0,0);else{if(m.d(e+0x90)&&!(m.b(e+0xb6)&6))advanceAnimation(m,e+128);}
-        if(survivalMovement&&(callback==0x33cc8||callback==0x355d4)){
+        // A crawler pressing into something it can't pass (a released crate hatchling walled in by the rest of the stack, which
+        // the pathfinder doesn't see) re-plans around the occupied cells after a moment, as Survival's enemies do.
+        if((survivalMovement||m.b(e+0x74)==2||m.b(e+0x74)==3)&&(callback==0x33cc8||callback==0x355d4)){
             auto& stalled=stalledTicks[(e-0x300000)/208];
             const auto state=m.b(e+0x6f);
             if(m.s(e+0x58)>0&&moving&&state>=2&&state<=4&&
@@ -468,7 +524,7 @@ void ExplorerEnemies::tick(const Vec3s& initialPosition,unsigned healthValue){
                     m.w(e+0x30,0);m.w(e+0x34,0);m.w(e+0x4c,0);
                     if(navigate(e,true)){
                         m.b(e+0x6f,3);
-                        m.d(e+0x68,30);
+                        if(survivalMovement)m.d(e+0x68,30);   // (a hatchling keeps its attack ready: it stalls right beside the player)
                     }else m.b(e+0x6f,2);
                 }
             }else stalled=0;
@@ -715,7 +771,9 @@ void ExplorerEnemies::crateEnemy(unsigned object,unsigned index){
  if(index>=m.w(0x2365f0)||!m.d(0x2365d8))return;auto r=m.d(0x2365d4)+index*20;
  m.b(r+7,std::min(unsigned(m.b(r+8)),unsigned(m.b(r+7))+1));if(m.b(r+7)!=m.b(r+8))return;
  m.b(r+1,(m.s(object)+m.w(0xa0c34))>>9);m.b(r+2,(m.s(object+4)+m.w(0xa0c36))>>9);auto e=spawnEnemyFromRecord(m,index,services);if(!e)return;
- if(m.b(e+0x74)==2||m.b(e+0x74)==3){auto facing=m.w(object+34);m.w(e+0x42,facing<<9);m.w(e+0x44,facing<<9);m.b(e+0x6d,facing);m.b(e+0x6e,facing);m.b(e+0x6c,m.b(e+0x6c)|2);m.w(e+0x52,0);applyEntityKnockback(m,e,facing<<9,64);startEntityAnimation(m,e,8);m.w(e+0x32,96);m.b(e+0x6f,5);}
+ // As the PlayStation (0x80029734): it leaps out with its leap animation (10, a chestburster's 12; the DOS build used 8, its
+ // pain reaction) in its attack state (the PlayStation numbers it 4, the DOS build and this port 5).
+ if(m.b(e+0x74)==2||m.b(e+0x74)==3){auto facing=m.w(object+34);m.w(e+0x42,facing<<9);m.w(e+0x44,facing<<9);m.b(e+0x6d,facing);m.b(e+0x6e,facing);m.b(e+0x6c,m.b(e+0x6c)|2);m.w(e+0x52,0);applyEntityKnockback(m,e,facing<<9,64);startEntityAnimation(m,e,m.b(e+0x74)==2?10:12);m.w(e+0x32,96);m.b(e+0x6f,5);}
 }
 
 // Playable weapon path: recovered projectile flight, collision, damage and pain

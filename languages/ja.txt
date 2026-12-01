@@ -894,8 +894,8 @@ Choose a new keyboard or mouse input for this action.
 Press a key or mouse button. Esc cancels.
 = キーかマウスボタンを押してください。Escで取消。
 
-Adjust how fast the camera turns when you move the mouse.
-= マウスでのカメラの回転速度を設定します。
+Adjust how fast the camera turns when you move the mouse. Go below 1.0 for high-DPI mice.
+= マウスでのカメラの回転速度を設定します。高DPIのマウスでは1.0未満にしてください。
 
 Reverse vertical mouse look.
 = マウスの上下の向きを反転します。
@@ -1215,6 +1215,87 @@ Look (hold)
 Look up and down with the mouse or right stick. Off is the original: hold Look (hold) and use Forward/Back.
 = マウスか右スティックで上下を見ます。オフはオリジナルと同じ操作：「見回す」を押しながら前進/後退。
 
+CRT filter: Off
+= CRTフィルター：オフ
+
+CRT filter: Game
+= CRTフィルター：ゲーム
+
+CRT filter: Map
+= CRTフィルター：マップ
+
+CRT filter: Both
+= CRTフィルター：両方
+
+CRT filter
+= CRTフィルター
+
+Scanlines and a tube's soft edges over the game, the Auto Mapper or both, like an old TV.
+= ゲーム、オートマッパー、またはその両方に走査線とブラウン管の柔らかな縁を加え、昔のテレビのように見せます。
+
+Draw distance: Original
+= 描画距離：オリジナル
+
+Draw distance: Far
+= 描画距離：遠い
+
+Draw distance: Farther
+= 描画距離：さらに遠い
+
+Draw distance: Farthest
+= 描画距離：最大
+
+Draw distance
+= 描画距離
+
+How far the levels stay lit before fading to black. Original is the original game's short fade.
+= 暗闇に溶け込むまでにレベルが照らされる距離です。オリジナルは元のゲームの短いフェードです。
+
+Always run: On
+= 常に走る：オン
+
+Always run: Off
+= 常に走る：オフ
+
+Always run
+= 常に走る
+
+Run without holding Sprint. Holding Sprint then walks instead.
+= ダッシュを押さなくても走ります。ダッシュを押している間は歩きます。
+
+Enemy flinching: Original
+= 敵のひるみ：オリジナル
+
+Enemy flinching: Reduced
+= 敵のひるみ：少なめ
+
+Enemy flinching
+= 敵のひるみ
+
+Reduced: enemies flinch on one hit in four instead of every hit, so steady fire can't keep them stunned. Damage is unchanged.
+= 「少なめ」：敵がひるむのは毎回ではなく4発に1発になり、連射で動きを封じ続けられなくなります。ダメージは変わりません。
+
+Mouse 4
+= マウス4
+
+Mouse 5
+= マウス5
+
+Wheel up
+= ホイール上
+
+Wheel down
+= ホイール下
+
+Restart Mission
+= ミッションをやり直す
+
+Start this mission again from its entrance, with the equipment you brought into it.
+= このミッションを最初からやり直します。装備はミッション開始時のものに戻ります。
+
+Scroll the briefing with Up/Down or the mouse wheel.
+= 上下キーかマウスホイールでブリーフィングをスクロールします。
+
 Record replays: On
 = リプレイを記録：オン
 
@@ -1283,6 +1364,45 @@ Brightness
 
 # (original)
 = #（オリジナル）
+
+Contrast
+= コントラスト
+
+Gamma
+= ガンマ
+
+Highlights
+= ハイライト
+
+Midtones
+= 中間調
+
+Shadows
+= シャドウ
+
+OK
+= OK
+
+Stretch or soften the difference between dark and light. 0 is the original.
+= 暗い部分と明るい部分の差を強めたり弱めたりします。0がオリジナルです。
+
+Lift or deepen the middle of the range without touching black and white. 0 is the original.
+= 黒と白はそのままに、中間の明るさを上げ下げします。0がオリジナルです。
+
+Brighten or dim the lightest parts. 0 is the original.
+= 最も明るい部分を明るく、または抑えます。0がオリジナルです。
+
+Brighten or dim the middle shades. 0 is the original.
+= 中間の明るさを明るく、または抑えます。0がオリジナルです。
+
+Lift or deepen the darkest parts. 0 is the original.
+= 最も暗い部分を持ち上げる、または沈めます。0がオリジナルです。
+
+Keep these settings and return to Graphics.
+= この設定を保存してグラフィックに戻ります。
+
+Brightness, contrast, gamma, highlights, midtones and shadows, with the game shown live as you change them.
+= 明るさ、コントラスト、ガンマ、ハイライト、中間調、シャドウ。変更しながらゲーム画面をそのまま確認できます。
 
 Make the levels lighter or darker. 5 is the original; the HUD stays as it is.
 = ステージを明るく、または暗くします。5がオリジナルです。HUDは変わりません。

@@ -16,7 +16,8 @@ public:
  void triangle(const std::vector<unsigned>* texture,const std::array<ExplorerGpuVertex,3>&,bool fog=true,bool additive=false,bool translucent=false);
  void sprite(const std::vector<unsigned>& pixels,unsigned width,unsigned height,float left,float top,float scale,float z,bool flipped,float roll=0.0f,float originX=0.0f,float originY=0.0f);
  void damageFlash(float amount);
- void setBrightness(float value);   // the world's (not the HUD's) brightness curve exponent, 1 = as the original
+ void setCrt(bool on);   // the CRT filter over this frame's world and HUD (ExplorerCrt.h)
+ void setBrightness(float value);void setFogScale(float);void setGrade(const unsigned char* curve,bool on);   // Graphics > Brightness's tone curve, the world only   // the world's (not the HUD's) brightness curve exponent, 1 = as the original
  // A first-person sprite for this frame (the weapon), in HUD coordinates: over the world, under the HUD layer.
  void hudSprite(const std::vector<unsigned>& pixels,unsigned width,unsigned height,float left,float top,float scale);   // a red vignette for this frame, over the world and under the HUD
  void setDepthOfField(float strength);void finish(bool opaque,unsigned brightness=255);void setPhotoFilter(unsigned filter);

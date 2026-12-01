@@ -825,8 +825,8 @@ Choose a new keyboard or mouse input for this action.
 Press a key or mouse button. Esc cancels.
 = Нажмите клавишу или кнопку мыши. Esc - отмена.
 
-Adjust how fast the camera turns when you move the mouse.
-= Скорость поворота камеры мышью.
+Adjust how fast the camera turns when you move the mouse. Go below 1.0 for high-DPI mice.
+= Скорость поворота камеры мышью. Для мышей с высоким DPI выбирайте значения ниже 1.0.
 
 Reverse vertical mouse look.
 = Обратить вертикальный обзор мышью.
@@ -2250,6 +2250,87 @@ Look (hold)
 Look up and down with the mouse or right stick. Off is the original: hold Look (hold) and use Forward/Back.
 = Смотреть вверх и вниз мышью или правым стиком. «Выкл» — как в оригинале: удерживайте «Обзор» и нажимайте вперёд/назад.
 
+CRT filter: Off
+= CRT-фильтр: выкл
+
+CRT filter: Game
+= CRT-фильтр: игра
+
+CRT filter: Map
+= CRT-фильтр: карта
+
+CRT filter: Both
+= CRT-фильтр: оба
+
+CRT filter
+= CRT-фильтр
+
+Scanlines and a tube's soft edges over the game, the Auto Mapper or both, like an old TV.
+= Строки развёртки и мягкие края кинескопа поверх игры, карты или обоих, как на старом телевизоре.
+
+Draw distance: Original
+= Дальность прорисовки: как в оригинале
+
+Draw distance: Far
+= Дальность прорисовки: дальше
+
+Draw distance: Farther
+= Дальность прорисовки: ещё дальше
+
+Draw distance: Farthest
+= Дальность прорисовки: максимум
+
+Draw distance
+= Дальность прорисовки
+
+How far the levels stay lit before fading to black. Original is the original game's short fade.
+= Насколько далеко уровни остаются освещёнными, прежде чем уйти в темноту. «Как в оригинале» — короткое затемнение оригинальной игры.
+
+Always run: On
+= Всегда бежать: вкл
+
+Always run: Off
+= Всегда бежать: выкл
+
+Always run
+= Всегда бежать
+
+Run without holding Sprint. Holding Sprint then walks instead.
+= Бег без удержания «Бег». Если удерживать «Бег», персонаж идёт шагом.
+
+Enemy flinching: Original
+= Оглушение врагов: как в оригинале
+
+Enemy flinching: Reduced
+= Оглушение врагов: меньше
+
+Enemy flinching
+= Оглушение врагов
+
+Reduced: enemies flinch on one hit in four instead of every hit, so steady fire can't keep them stunned. Damage is unchanged.
+= «Меньше»: враги вздрагивают от одного попадания из четырёх, а не от каждого, и непрерывный огонь их больше не обездвиживает. Урон не меняется.
+
+Mouse 4
+= Кнопка мыши 4
+
+Mouse 5
+= Кнопка мыши 5
+
+Wheel up
+= Колесо вверх
+
+Wheel down
+= Колесо вниз
+
+Restart Mission
+= Начать задание заново
+
+Start this mission again from its entrance, with the equipment you brought into it.
+= Начать задание с начала, со снаряжением, с которым вы в него вошли.
+
+Scroll the briefing with Up/Down or the mouse wheel.
+= Прокручивайте брифинг клавишами вверх/вниз или колёсиком мыши.
+
 Record replays: On
 = Запись повторов: вкл
 
@@ -2318,6 +2399,45 @@ Brightness
 
 # (original)
 = # (оригинал)
+
+Contrast
+= Контраст
+
+Gamma
+= Гамма
+
+Highlights
+= Света
+
+Midtones
+= Полутона
+
+Shadows
+= Тени
+
+OK
+= OK
+
+Stretch or soften the difference between dark and light. 0 is the original.
+= Усиливает или смягчает разницу между тёмным и светлым. 0 — как в оригинале.
+
+Lift or deepen the middle of the range without touching black and white. 0 is the original.
+= Поднимает или опускает середину диапазона, не трогая чёрное и белое. 0 — как в оригинале.
+
+Brighten or dim the lightest parts. 0 is the original.
+= Осветляет или приглушает самые светлые участки. 0 — как в оригинале.
+
+Brighten or dim the middle shades. 0 is the original.
+= Осветляет или приглушает полутона. 0 — как в оригинале.
+
+Lift or deepen the darkest parts. 0 is the original.
+= Поднимает или углубляет самые тёмные участки. 0 — как в оригинале.
+
+Keep these settings and return to Graphics.
+= Сохранить настройки и вернуться в «Графику».
+
+Brightness, contrast, gamma, highlights, midtones and shadows, with the game shown live as you change them.
+= Яркость, контраст, гамма, света, полутона и тени — игра видна вживую, пока вы их меняете.
 
 Make the levels lighter or darker. 5 is the original; the HUD stays as it is.
 = Делает уровни светлее или темнее. 5 — как в оригинале; интерфейс не меняется.

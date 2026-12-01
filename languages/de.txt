@@ -894,8 +894,8 @@ Choose a new keyboard or mouse input for this action.
 Press a key or mouse button. Esc cancels.
 = Taste oder Maustaste drücken. Esc bricht ab.
 
-Adjust how fast the camera turns when you move the mouse.
-= Wie schnell sich die Kamera mit der Maus dreht.
+Adjust how fast the camera turns when you move the mouse. Go below 1.0 for high-DPI mice.
+= Wie schnell sich die Kamera mit der Maus dreht. Unter 1.0 für Mäuse mit hoher DPI.
 
 Reverse vertical mouse look.
 = Vertikale Mausrichtung umkehren.
@@ -1215,6 +1215,87 @@ Look (hold)
 Look up and down with the mouse or right stick. Off is the original: hold Look (hold) and use Forward/Back.
 = Mit Maus oder rechtem Stick nach oben und unten sehen. „Aus“ ist das Original: „Umsehen“ halten und Vorwärts/Rückwärts benutzen.
 
+CRT filter: Off
+= CRT-Filter: Aus
+
+CRT filter: Game
+= CRT-Filter: Spiel
+
+CRT filter: Map
+= CRT-Filter: Karte
+
+CRT filter: Both
+= CRT-Filter: Beides
+
+CRT filter
+= CRT-Filter
+
+Scanlines and a tube's soft edges over the game, the Auto Mapper or both, like an old TV.
+= Scanlines und die weichen Ränder einer Bildröhre über dem Spiel, der Karte oder beidem, wie ein alter Fernseher.
+
+Draw distance: Original
+= Sichtweite: Original
+
+Draw distance: Far
+= Sichtweite: Weit
+
+Draw distance: Farther
+= Sichtweite: Weiter
+
+Draw distance: Farthest
+= Sichtweite: Am weitesten
+
+Draw distance
+= Sichtweite
+
+How far the levels stay lit before fading to black. Original is the original game's short fade.
+= Wie weit die Level beleuchtet bleiben, bevor sie ins Schwarze übergehen. „Original“ ist die kurze Blende des Originalspiels.
+
+Always run: On
+= Immer rennen: An
+
+Always run: Off
+= Immer rennen: Aus
+
+Always run
+= Immer rennen
+
+Run without holding Sprint. Holding Sprint then walks instead.
+= Rennen, ohne „Sprinten“ zu halten. Gehaltenes „Sprinten“ lässt dann gehen.
+
+Enemy flinching: Original
+= Gegner zucken: Original
+
+Enemy flinching: Reduced
+= Gegner zucken: Reduziert
+
+Enemy flinching
+= Gegner zucken
+
+Reduced: enemies flinch on one hit in four instead of every hit, so steady fire can't keep them stunned. Damage is unchanged.
+= „Reduziert“: Gegner zucken nur bei jedem vierten Treffer statt bei jedem, Dauerfeuer kann sie nicht mehr lähmen. Der Schaden bleibt gleich.
+
+Mouse 4
+= Maustaste 4
+
+Mouse 5
+= Maustaste 5
+
+Wheel up
+= Mausrad hoch
+
+Wheel down
+= Mausrad runter
+
+Restart Mission
+= Mission neu starten
+
+Start this mission again from its entrance, with the equipment you brought into it.
+= Diese Mission von vorn beginnen, mit der Ausrüstung, die du mitgebracht hast.
+
+Scroll the briefing with Up/Down or the mouse wheel.
+= Das Briefing mit Hoch/Runter oder dem Mausrad scrollen.
+
 Record replays: On
 = Replays aufzeichnen: An
 
@@ -1283,6 +1364,45 @@ Brightness
 
 # (original)
 = # (Original)
+
+Contrast
+= Kontrast
+
+Gamma
+= Gamma
+
+Highlights
+= Lichter
+
+Midtones
+= Mitteltöne
+
+Shadows
+= Schatten
+
+OK
+= OK
+
+Stretch or soften the difference between dark and light. 0 is the original.
+= Verstärkt oder mildert den Unterschied zwischen Dunkel und Hell. 0 ist das Original.
+
+Lift or deepen the middle of the range without touching black and white. 0 is the original.
+= Hebt oder senkt die Mitte des Bereichs, ohne Schwarz und Weiß zu verändern. 0 ist das Original.
+
+Brighten or dim the lightest parts. 0 is the original.
+= Hellt die hellsten Bereiche auf oder dämpft sie. 0 ist das Original.
+
+Brighten or dim the middle shades. 0 is the original.
+= Hellt die Mitteltöne auf oder dämpft sie. 0 ist das Original.
+
+Lift or deepen the darkest parts. 0 is the original.
+= Hebt oder vertieft die dunkelsten Bereiche. 0 ist das Original.
+
+Keep these settings and return to Graphics.
+= Diese Einstellungen behalten und zu Grafik zurückkehren.
+
+Brightness, contrast, gamma, highlights, midtones and shadows, with the game shown live as you change them.
+= Helligkeit, Kontrast, Gamma, Lichter, Mitteltöne und Schatten, mit dem Spiel live im Hintergrund, während du sie änderst.
 
 Make the levels lighter or darker. 5 is the original; the HUD stays as it is.
 = Macht die Level heller oder dunkler. 5 ist das Original; die Anzeige bleibt gleich.

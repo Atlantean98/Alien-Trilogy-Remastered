@@ -16,7 +16,7 @@ public:
  std::vector<unsigned> entries;
  std::function<void(unsigned,unsigned)> pickup,enemy;
  std::function<void(unsigned,unsigned)> blast,textureChange;
- std::function<void(unsigned)> sound;
+ std::function<void(unsigned)> sound,glass;   // glass: a window (kind 28) shattering, its pool record
  unsigned destroyed{},exploded{};
 private:
  trilogy::original::PlayerControlMemory m{};

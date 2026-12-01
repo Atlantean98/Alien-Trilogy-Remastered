@@ -13,13 +13,13 @@ public:
     void soundtrack(const std::filesystem::path&,const std::string&,int track);
     bool start();void pause(bool);void volume(unsigned sfx,unsigned music);
     void ambient(unsigned source,unsigned slot,float gain,float pan,bool active,float x=0,float z=0,bool positional=false);
-    void movie(const std::filesystem::path&);void stopMovie();void pauseMovie(bool);
+    void movie(const std::filesystem::path&);void movie(const std::vector<short>& stereo,unsigned rate);void stopMovie();void pauseMovie(bool);
     void headphones(bool);void listener(float x,float z,float yaw);
     enum class CueType : unsigned {Centered,Positioned,Weapon};
     struct ReplayCue {CueType type;unsigned slot;float x,z;};
     std::function<void(const ReplayCue&)> replayCue;
     void playAt(unsigned slot,float x,float z);
-    unsigned validateSpatialMixer();unsigned validateMovieMixer(const std::filesystem::path&);
+    unsigned validateSpatialMixer();unsigned validateMovieMixer(const std::filesystem::path&);unsigned validateMovieMixer(const std::vector<short>& stereo,unsigned rate);
     void playMenu(unsigned event);
     void playWeapon(unsigned slot,bool loop=false);
     double soundSeconds(unsigned slot)const;   // development: a loaded sound's length

@@ -894,8 +894,8 @@ Choose a new keyboard or mouse input for this action.
 Press a key or mouse button. Esc cancels.
 = Premi un tasto o un pulsante. Esc annulla.
 
-Adjust how fast the camera turns when you move the mouse.
-= Velocità di rotazione della visuale col mouse.
+Adjust how fast the camera turns when you move the mouse. Go below 1.0 for high-DPI mice.
+= Velocità di rotazione della visuale col mouse. Scendi sotto 1.0 per i mouse ad alti DPI.
 
 Reverse vertical mouse look.
 = Inverti l'asse verticale del mouse.
@@ -1209,6 +1209,87 @@ Look (hold)
 Look up and down with the mouse or right stick. Off is the original: hold Look (hold) and use Forward/Back.
 = Guarda in alto e in basso col mouse o lo stick destro. «No» è l'originale: tieni premuto «Guarda» e usa Avanti/Indietro.
 
+CRT filter: Off
+= Filtro CRT: no
+
+CRT filter: Game
+= Filtro CRT: gioco
+
+CRT filter: Map
+= Filtro CRT: mappa
+
+CRT filter: Both
+= Filtro CRT: entrambi
+
+CRT filter
+= Filtro CRT
+
+Scanlines and a tube's soft edges over the game, the Auto Mapper or both, like an old TV.
+= Linee di scansione e bordi morbidi di un tubo catodico sul gioco, sulla mappa o su entrambi, come un vecchio televisore.
+
+Draw distance: Original
+= Distanza visiva: originale
+
+Draw distance: Far
+= Distanza visiva: lontana
+
+Draw distance: Farther
+= Distanza visiva: più lontana
+
+Draw distance: Farthest
+= Distanza visiva: massima
+
+Draw distance
+= Distanza visiva
+
+How far the levels stay lit before fading to black. Original is the original game's short fade.
+= Fin dove i livelli restano illuminati prima di sfumare nel nero. «Originale» è la breve dissolvenza del gioco originale.
+
+Always run: On
+= Corsa automatica: sì
+
+Always run: Off
+= Corsa automatica: no
+
+Always run
+= Corsa automatica
+
+Run without holding Sprint. Holding Sprint then walks instead.
+= Corri senza tenere premuto «Corsa». Tenendolo premuto, invece, cammini.
+
+Enemy flinching: Original
+= Sussulti nemici: originale
+
+Enemy flinching: Reduced
+= Sussulti nemici: ridotti
+
+Enemy flinching
+= Sussulti nemici
+
+Reduced: enemies flinch on one hit in four instead of every hit, so steady fire can't keep them stunned. Damage is unchanged.
+= «Ridotti»: i nemici sussultano a un colpo su quattro invece che a ogni colpo, il fuoco continuo non può più bloccarli. Il danno non cambia.
+
+Mouse 4
+= Tasto mouse 4
+
+Mouse 5
+= Tasto mouse 5
+
+Wheel up
+= Rotella su
+
+Wheel down
+= Rotella giù
+
+Restart Mission
+= Ricomincia missione
+
+Start this mission again from its entrance, with the equipment you brought into it.
+= Ricomincia questa missione dall'inizio, con l'equipaggiamento che avevi all'ingresso.
+
+Scroll the briefing with Up/Down or the mouse wheel.
+= Scorri il briefing con Su/Giù o la rotella del mouse.
+
 Record replays: On
 = Registra replay: sì
 
@@ -1277,6 +1358,45 @@ Brightness
 
 # (original)
 = # (originale)
+
+Contrast
+= Contrasto
+
+Gamma
+= Gamma
+
+Highlights
+= Luci
+
+Midtones
+= Mezzitoni
+
+Shadows
+= Ombre
+
+OK
+= OK
+
+Stretch or soften the difference between dark and light. 0 is the original.
+= Accentua o ammorbidisce la differenza tra scuro e chiaro. 0 è l'originale.
+
+Lift or deepen the middle of the range without touching black and white. 0 is the original.
+= Schiarisce o scurisce il centro della gamma senza toccare nero e bianco. 0 è l'originale.
+
+Brighten or dim the lightest parts. 0 is the original.
+= Schiarisce o attenua le parti più chiare. 0 è l'originale.
+
+Brighten or dim the middle shades. 0 is the original.
+= Schiarisce o attenua i mezzitoni. 0 è l'originale.
+
+Lift or deepen the darkest parts. 0 is the original.
+= Schiarisce o scurisce le parti più scure. 0 è l'originale.
+
+Keep these settings and return to Graphics.
+= Mantieni queste impostazioni e torna a Grafica.
+
+Brightness, contrast, gamma, highlights, midtones and shadows, with the game shown live as you change them.
+= Luminosità, contrasto, gamma, luci, mezzitoni e ombre, con il gioco visibile dal vivo mentre li cambi.
 
 Make the levels lighter or darker. 5 is the original; the HUD stays as it is.
 = Schiarisce o scurisce i livelli. 5 è l'originale; l'interfaccia non cambia.

@@ -8,7 +8,6 @@ import re
 import shutil
 import statistics
 import struct
-import subprocess
 import sys
 import tempfile
 import uuid
@@ -42,72 +41,39 @@ def movie_directory(disc):
     raise ValueError("PS1 movie directory missing")
 
 
-def decode_movie(disc, entry, out, ffmpeg, ffprobe):
+def store_movie(disc, entry, out):
+    """A movie kept as the disc has it (its raw 2352-byte sectors, picture and sound together): the game decodes and plays
+    it itself, so the import needs nothing installed. The report reads the frame size, frame count and rate from the
+    video sectors' headers."""
     path, sector, size = entry
     name = Path(path).stem
-    raw = out / (name + ".STR")
     data = b"".join(disc.sector(disc.data, sector + i) for i in range((size + 2047) // 2048))
-    raw.write_bytes(data)
-    streams = json.loads(subprocess.check_output([
-        ffprobe, "-v", "error", "-show_streams", "-of", "json", str(raw)
-    ]))["streams"]
-    video = next(stream for stream in streams if stream["codec_type"] == "video")
-    width, height = video["width"], video["height"]
-
-    # Read the original frame cadence from the first sectors of each frame.
-    # The STR demuxer defaults to 15 fps, while some movies use 30 fps.
-    frame_starts = []
-    audio_start = None
+    if not data or len(data) % 2352:
+        raise ValueError("Incomplete movie on the disc: " + name)
+    (out / (name + ".STR")).write_bytes(data)
+    frame_starts, audio_start, width, height = [], None, 0, 0
     sector_count = len(data) // 2352
     for index in range(sector_count):
         offset = index * 2352
-        kind = data[offset + 18] & 14
-        if kind == 4 and audio_start is None:
-            audio_start = index
-        if (kind in (2, 8) and data[offset + 24:offset + 28] == bytes.fromhex("60 01 01 80")
-                and struct.unpack_from("<H", data, offset + 28)[0] == 0):
+        if data[offset + 18] & 4:
+            if audio_start is None:
+                audio_start = index
+        elif data[offset + 24:offset + 28] == bytes.fromhex("60 01 01 80") and struct.unpack_from("<H", data, offset + 28)[0] == 0:
             frame_starts.append(index)
-    cadence = round(statistics.median(b - a for a, b in zip(frame_starts, frame_starts[1:])))
+            if not width:
+                width, height = struct.unpack_from("<HH", data, offset + 40)
+    if not frame_starts or not width:
+        raise ValueError("No video in movie: " + name)
+    cadence = round(statistics.median(b - a for a, b in zip(frame_starts, frame_starts[1:]))) if len(frame_starts) > 1 else 10
     divisor = math.gcd(150, cadence)
-    rate_num, rate_den = 150 // divisor, cadence // divisor
-
-    target = out / (name + ".bgra")
-    subprocess.run([
-        ffmpeg, "-v", "error", "-y", "-i", str(raw), "-map", "0:v:0",
-        "-fps_mode", "passthrough", "-pix_fmt", "bgra", "-f", "rawvideo", str(target)
-    ], check=True)
-    video_size = target.stat().st_size
-    frame_size = width * height * 4
-    if not video_size or video_size % frame_size:
-        raise ValueError("Incomplete decoded movie: " + name)
-    frames = video_size // frame_size
-    audio = out / (name + ".pcm")
-    has_audio = any(stream["codec_type"] == "audio" for stream in streams)
-    if has_audio:
-        subprocess.run([
-            ffmpeg, "-v", "error", "-y", "-i", str(raw), "-map", "0:a:0",
-            "-ar", "44100", "-ac", "2", "-c:a", "pcm_s16le", "-f", "s16le", str(audio)
-        ], check=True)
-        if audio_start:
-            audio.write_bytes(bytes(round(audio_start * 44100 / 150) * 4) + audio.read_bytes())
-    (out / (name + ".fmv")).write_bytes(
-        b"ATFMV002" + struct.pack("<6I", width, height, rate_num, rate_den, frames, sector_count)
-    )
-    raw.unlink()
     return {
         "name": name, "source": entry, "raw_sha256": hashlib.sha256(data).hexdigest(),
-        "width": width, "height": height, "fps": f"{rate_num}/{rate_den}", "frames": frames,
-        "video_seconds": frames * rate_den / rate_num, "playback_seconds": sector_count / 150,
-        "audio_start_sector": audio_start, "audio_seconds": audio.stat().st_size / 176400 if has_audio else 0,
+        "width": width, "height": height, "fps": f"{150 // divisor}/{cadence // divisor}", "frames": len(frame_starts),
+        "playback_seconds": sector_count / 150, "audio_start_sector": audio_start,
     }
 
 
 def install(image, root):
-    ffmpeg = shutil.which("ffmpeg")
-    ffprobe = shutil.which("ffprobe")
-    if not ffmpeg or not ffprobe:   # the game plays without them; import again once FFmpeg is installed
-        ffmpeg = ffprobe = None
-        print("FFmpeg/FFprobe not found: importing without the cinematics", flush=True)
     game_data = Path(root).resolve() / "GameData"
     if game_data.is_symlink() or game_data.is_junction():
         raise ValueError("GameData must be a real directory")
@@ -160,9 +126,9 @@ def install(image, root):
                 print(f"Extracting CD audio track {number}", flush=True)
                 music(disc, available[number], stage / "Music" / f"track{number:02}.wav")
             movie_report = []
-            for entry in movies if ffmpeg else ():
-                print("Decoding " + entry[0], flush=True)
-                movie_report.append(decode_movie(disc, entry, stage / "Movies", ffmpeg, ffprobe))
+            for entry in movies:
+                print("Copying movie " + entry[0], flush=True)
+                movie_report.append(store_movie(disc, entry, stage / "Movies"))
             (stage / "import.json").write_text(json.dumps({
                 "disc_sha256": EXECUTABLE_SHA256, "disc_files": len(expected),
                 "campaign_missions": len(codes), "tracks": sorted(needed), "movies": movie_report
@@ -179,7 +145,7 @@ def install(image, root):
                 raise
             print(f"Full PS1 import ready in {target}")
             if backup:
-                print(f"Previous PS1 import preserved at {backup}")
+                shutil.rmtree(backup, ignore_errors=True)
     finally:
         disc.close()
 

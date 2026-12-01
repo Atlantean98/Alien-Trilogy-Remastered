@@ -60,10 +60,8 @@ def watch(*args, **kwargs):
     text = " ".join(str(a) for a in args)
     if m := re.match(r"Extracting CD audio track (\d+)", text):
         progress(min(55, 20 + int(m.group(1)) * 2), f"Extracting the music (CD track {m.group(1)})...")
-    elif text.startswith("Decoding "):
-        progress(min(85, state["percent"] + 2), "Decoding the cinematics: " + Path(text[9:]).stem.title() + "...")
-    elif text.startswith("FFmpeg/FFprobe not found"):
-        progress(56, "FFmpeg is not installed: importing without the cinematics...")
+    elif text.startswith("Copying movie "):
+        progress(min(85, state["percent"] + 2), "Copying the cinematics: " + Path(text[14:]).stem.title() + "...")
     elif text.startswith("> "):
         progress(min(97, max(state["percent"], 86) + 3), "Building the Survival arenas and Extermination levels...")
 

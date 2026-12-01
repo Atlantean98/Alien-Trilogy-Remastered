@@ -16,14 +16,17 @@ unsigned spawnEnemyFromRecord(Mem m,std::uint16_t index,const PlayerControlServi
     m.b(e+0x6f,0);m.w(e+0x52,32);m.w(e+0x4e,64);m.w(e+0x68,0);m.w(e+0x6a,0);m.b(e+0x77,index);m.b(e+0x6d,m.b(source+4));m.b(e+0x6e,255);m.b(e+0x76,m.b(cell+6));m.b(e+0x72,m.b(source+6));m.b(e+0x6c,0);
     for(auto pair:std::initializer_list<std::pair<unsigned,unsigned>>{{0x40,10},{0x50,12},{0x5e,14},{0x48,16},{0x4a,18}})m.w(e+pair.first,m.w(source+pair.second));
     m.b(e+0x71,0);for(unsigned a:{0x4cu,0x30u,0x32u,0x34u})m.w(e+a,0);
-    auto kind=m.b(e+0x74);if(kind==2)m.w(e+0x5e,m.w(e+0x5e)+20);
+    // (The DOS build adds 20 to a facehugger's speed; the PlayStation's 0x80028dcc doesn't, and its maps are the ones loaded.)
+    auto kind=m.b(e+0x74);
     if(kind<16||kind>19){if(m.s(e+0x40)<256)m.w(e+0x40,256);if(m.s(e+0x40)>2048)m.w(e+0x40,1792);if(m.s(e+0x4a)<1536)m.w(e+0x4a,1536);}
     if(m.b(e+0x6d)<8){m.w(e+0x42,m.b(e+0x6d)*512);m.w(e+0x44,m.w(e+0x42));}
     auto call=[&](unsigned address,unsigned a,unsigned b=0,unsigned c=0){return f(m,address,a,b,c).eax;};auto task=[&](unsigned callback){return call(0x12364,50,callback);};auto animation=[&](unsigned n){call(0x2ee40,e,n);};
     unsigned t=0;
     const unsigned animations[]={0,0x9c1d4,0x9c204,0x9c474,0x9c50c,0x9c71c,0x9c294,0x9c78c,0x9c324,0x9c37c,0x9c81c,0x9c60c,0x9c59c,0x9c67c,0x9c3fc};
     const unsigned resources[]={0,0x234410,0x23440c,0x23442c,0x234408,0x234434,0x2343fc,0x234420,0x2343fc,0x234434,0x234428,0x234438,0x234430,0x234424,0x23443c};
-    const unsigned values[]={0,0xa00,0x858,0x790,0x900,0xa00,0xa00,0xb00,0xa00,0xa00,0x834,0x800,0x880,0x900,0x900};
+    // Sprite scale (+0xb4), the PlayStation's (0x80028d50 on): its sprites are the ones drawn. DOS draws its facehugger,
+    // chestburster and kind 4 bigger (0x858, 0x790, 0x900) for its own artwork.
+    const unsigned values[]={0,0xa00,0x600,0x600,0x800,0xa00,0xa00,0xb00,0xa00,0xa00,0x834,0x800,0x880,0x900,0x900};
     if(kind>=1&&kind<=14){
         m.d(e+0x7c,animations[kind]);m.d(e+0xa4,0);m.w(e+0xb4,values[kind]);m.w(e+0xb6,0);m.w(e+8,kind==7?384:256);m.w(e+10,kind==7?1536:kind==8||kind==9?256:kind<=4||kind==10?512:768);m.w(e+12,kind==7?384:256);m.d(e+0xa0,m.d(resources[kind]));
         if(kind==1){t=task(0x35088);m.d(t+12,0);m.d(t+8,e);m.w(e+0x48,3072);m.w(e+0x4a,2048);animation(0);}

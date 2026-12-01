@@ -16,8 +16,7 @@ logic, with modern renderers and controls, the full campaign and new modes.
 | **The game** | *Alien Trilogy* for the **original PlayStation**, **NTSC-U (USA) release**, product code **SLUS-00007** |
 | **Disc image format** | **BIN/CUE** (a `.cue` file plus its `.bin` track file or files) or a **CHD**, dumped from your own disc |
 | **PC** | Windows 10 or 11, 64-bit; a DirectX 11, DirectX 12 or Vulkan graphics card (a software renderer is also included) |
-| **Disk space** | About 2 GB free for the imported game data |
-| **Optional** | [FFmpeg](https://ffmpeg.org/), only for the cinematics (see below) |
+| **Disk space** | About 500 MB free for the imported game data |
 
 Other regions (PAL / Europe, Japan), the Sega Saturn and the PC/DOS versions are **not** supported: the importer checks the
 disc and refuses any other release. ISO images are not supported either, because they leave out the CD music tracks.
@@ -38,25 +37,22 @@ dump of the disc, audio included.
    Don't run it from inside the zip, and avoid `Program Files`.
 2. Run **`Alien Trilogy Remastered.exe`** (the launcher).
 3. Click **SELECT DISC (.CUE/.CHD)** and choose your disc image's `.cue` or `.chd` file, or drag it onto the launcher window.
-4. Wait for the import to finish (a few minutes). The launcher:
+4. Wait for the import to finish (usually under a minute). The launcher:
    - checks that the disc is the supported NTSC-U release
    - verifies and copies the game files
    - extracts the CD music
-   - decodes the cinematics (if FFmpeg is installed)
+   - copies the cinematics (the game plays the disc's own movie files itself: nothing to install)
    - builds the Survival arenas and Extermination levels
 5. Pick a renderer (**DirectX 11** is the default and the most tested) and click **PLAY**.
 
 **PLAY** stays locked until a disc has been imported. You only need to import once. The imported data is kept in
-`game\GameData` next to the launcher. **RE-IMPORT DISC** imports again, for example after installing FFmpeg.
+`game\GameData` next to the launcher. **RE-IMPORT DISC** imports again.
 
-### Cinematics (optional)
+### Cinematics
 
-The intro and story movies are decoded with FFmpeg. Without it, the game imports and plays normally, just without the
-movies. To add them:
-
-1. Install FFmpeg. The easiest way is to open PowerShell and run `winget install Gyan.FFmpeg`. You can also download a
-   build from [ffmpeg.org](https://ffmpeg.org/download.html) and add its `bin` folder to your `PATH`.
-2. Close and reopen the launcher, then click **RE-IMPORT DISC**.
+The intro, story and death movies play straight from your disc's own movie files, decoded by the game itself, with
+their original sound, filling as much of the screen as they can without being stretched. There's nothing to install.
+If you imported with an older version (which needed FFmpeg) and have no movies, click **RE-IMPORT DISC**.
 
 ### Playing on Linux (Proton)
 
@@ -74,9 +70,6 @@ report that the Windows version runs well through **Proton GE** on Linux and the
 
 A few things are different under Proton:
 
-- **Cinematics:** the importer needs the *Windows* FFmpeg, inside the Proton prefix. Put a Windows build's
-  `ffmpeg.exe` and `ffprobe.exe` in the prefix's `drive_c/windows` folder, then click **RE-IMPORT DISC**. Or skip them:
-  the game plays fine without.
 - **Japanese:** the Japanese language pack uses the Windows Japanese fonts (MS Gothic or Yu Gothic). If its text shows
   as boxes or gaps, install Japanese fonts into the prefix (for example `protontricks <app id> cjkfonts`), or pick
   another language.
@@ -137,8 +130,9 @@ To uninstall, delete the folder.
 | "A file named by the disc image is missing" | The `.cue` lists `.bin` files that aren't beside it. Keep the `.cue` and all its `.bin` files together, with their original names. |
 | "Disc file failed verification" | The dump is damaged. Clean the disc and dump it again. |
 | The game window doesn't open, or closes at once | Pick a different renderer in the launcher (try DirectX 11, then Software) and update your graphics drivers. If it still fails, report it with that session's log (see below). |
-| No movies | Install FFmpeg (see *Cinematics*) and click **RE-IMPORT DISC**. |
+| No movies | Click **RE-IMPORT DISC** (imports made before v0.9.6 needed FFmpeg for them; now nothing does). |
 | Windows SmartScreen warns about the launcher | The launcher isn't code-signed. Choose *More info → Run anyway* if you trust where you got it from. |
+| Your antivirus flags the game or the launcher (for example "GenKryptik" or "Kryptik") | A false positive from a few engines' generic heuristics. New, unsigned programs, especially ones that unpack files as the launcher does from your disc, often trip them. Most engines report the release clean (see the VirusTotal link in the release notes), and it's built from the public source on GitHub. Restore the file from quarantine, add the game's folder as an exception, and report it to your antivirus as a false positive. Only do this with the zip from the project's GitHub Releases page. |
 
 ## Reporting a problem
 

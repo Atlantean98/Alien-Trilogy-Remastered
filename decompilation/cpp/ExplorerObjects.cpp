@@ -53,6 +53,7 @@ void ExplorerObjects::tick(){
   auto kind=m.b(p+24);effects.push_back({m.s(p),m.s(p+2),m.s(p+4),0,kind==23});removed[i]=true;clear(p);++destroyed;if(kind!=28)m.w(0xa0ae6+kind*2,m.w(0xa0ae6+kind*2)+1);
   if((kind==21||kind==28||kind==29)&&textureChange)for(unsigned j=0;j<m.w(p+38);++j)textureChange(1,m.w(p+36)+j);
   // 0x375d0 and 0x376b8: contents appear only after destruction delay.
+  if(kind==28&&glass)glass(p);
   if(kind==23){++exploded;if(sound)sound(33);if(blast)blast(p,m.d(p+20));}
   else{if(sound)sound(kind==28?108:41);if(m.b(p+28)!=255){if(m.b(p+25)&2){if(enemy)enemy(p,m.b(p+28));}else if(pickup)pickup(p,m.b(p+28));}if(m.b(p+29)!=255&&pickup)pickup(p,m.b(p+29));}
  }

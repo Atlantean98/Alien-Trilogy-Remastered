@@ -74,13 +74,15 @@ public:
     std::function<void(unsigned)> droppedItem,projectileAction,levelAction;
     unsigned survivalSkulls=0, ammoUsed=0, accurateShots=0;
     unsigned flameKills{};
-    unsigned shots{},hits{},kills{},movingTicks{},attackTicks{},decodedFrames{},unknownServices{},ledgeLeaps{},acidHits{};
+    unsigned shots{},hits{},kills{},movingTicks{},attackTicks{},decodedFrames{},unknownServices{},ledgeLeaps{},acidHits{},hatchLeaps{};
     std::map<unsigned,unsigned> effects;
 private:
     std::map<unsigned,unsigned> squadHealth, squadCooldown;
     // Extermination: ticks of the firing pose / of the pain flash per ally; the target each alien chose (0 = the
     // player) and its countdown to choosing again; the ally the alien being run is after (0 = the player).
     std::map<unsigned,unsigned> squadFiring, squadHurt, squadChoice, squadRetarget;
+    std::map<unsigned,unsigned> homeWait;   // ticks a facehugger in its vent has had no way to crawl out
+    std::set<unsigned> hatchRescued;   // aliens already given their one leap out of something solid
     std::set<unsigned> squadDowned;
     std::map<unsigned,std::array<int,2>> squadLast;std::map<unsigned,unsigned> squadStuck;   // getting a marine unstuck
     bool squadCatchUp(unsigned entity,const trilogy::original::Vec3s& player,int nearest=2);
@@ -114,6 +116,8 @@ private:
     const ExplorerSprite& frameSprite(unsigned,unsigned,unsigned,unsigned);
     bool sight(unsigned,int,unsigned,bool) const;
     bool clearSegment(unsigned,int,int,int,int,bool) const;
+    bool openLeap(unsigned,const trilogy::original::Vec3s&) const;
+    bool podBeside(unsigned cell) const;
     bool navigate(unsigned,bool recovering=false);
     trilogy::original::PlayerControlResult external(Mem&,unsigned,unsigned,unsigned,unsigned);
     void loadBundle(const std::string&);

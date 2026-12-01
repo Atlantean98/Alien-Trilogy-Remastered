@@ -11,7 +11,7 @@ unsigned enemySpawnHealth(Mem m,unsigned spawn){auto mode=m.w(0x96234);auto heal
 void populateLevelEnemies(Mem m,unsigned records,std::uint16_t count,const PlayerControlService& f){
     m.d(0x2365d4,records);m.w(0x2365f0,count);
     for(unsigned i=0;i<count;++i,records+=20){auto old=m.b(records);auto kind=m.b(0x22e944+old*2);m.b(records,kind);
-        if(kind!=old){if(kind==2){m.w(records+18,768);m.w(records+16,(nextGameRandom(m)&255u)+1200);m.w(records+14,(nextGameRandom(m)&15u)+105);}else if(kind==5||kind==6){m.w(records+16,1000);m.w(records+18,768);m.w(records+14,(nextGameRandom(m)&15u)+(kind==5?95:100));}}
+        if(kind!=old){if(kind==2){m.w(records+18,768);m.w(records+16,(nextGameRandom(m)&255u)+1200);m.w(records+14,(nextGameRandom(m)&15u)+95);   /* (PlayStation 0x800299a4: 95; the DOS build 105) */}else if(kind==5||kind==6){m.w(records+16,1000);m.w(records+18,768);m.w(records+14,(nextGameRandom(m)&15u)+(kind==5?95:100));}}
         auto counter=0xa0bc8u+kind*2;m.w(counter,m.w(counter)+1);
         if(m.b(records+7)==m.b(records+8))f(m,0x2dfc8,static_cast<unsigned>(word(m.w(0x2365f0)-(count-i))),0,0);
     }

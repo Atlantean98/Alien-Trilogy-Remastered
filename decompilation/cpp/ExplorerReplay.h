@@ -12,18 +12,8 @@
 //   ATRPLAY2: [stored size][checksum][size][stored bytes], each packet compressed with Windows' XPRESS (Huffman)
 //             codec when that is smaller, XORed with the packet before it (so what did not change is zero), and
 //             memory in 64-byte runs XORed with the last tick: a small fraction of the size
-// Windows' Compression API (cabinet.dll, Windows 8 and later). Its MinGW header hides it for the older Windows
-// version this build targets, so the four calls are declared here.
-extern "C" {
-typedef void* COMPRESSOR_HANDLE;typedef void* DECOMPRESSOR_HANDLE;
-__declspec(dllimport) BOOL WINAPI CreateCompressor(DWORD,void*,COMPRESSOR_HANDLE*);
-__declspec(dllimport) BOOL WINAPI Compress(COMPRESSOR_HANDLE,const void*,SIZE_T,void*,SIZE_T,SIZE_T*);
-__declspec(dllimport) BOOL WINAPI CloseCompressor(COMPRESSOR_HANDLE);
-__declspec(dllimport) BOOL WINAPI CreateDecompressor(DWORD,void*,DECOMPRESSOR_HANDLE*);
-__declspec(dllimport) BOOL WINAPI Decompress(DECOMPRESSOR_HANDLE,const void*,SIZE_T,void*,SIZE_T,SIZE_T*);
-__declspec(dllimport) BOOL WINAPI CloseDecompressor(DECOMPRESSOR_HANDLE);
-}
-inline constexpr DWORD ReplayCodec=3;   // COMPRESS_ALGORITHM_XPRESS (no per-frame Huffman table: frames are small)
+#include "ExplorerCompression.h"
+inline constexpr DWORD ReplayCodec=CompressXpress;   // COMPRESS_ALGORITHM_XPRESS (no per-frame Huffman table: frames are small)
 
 class ExplorerReplay {
 public:

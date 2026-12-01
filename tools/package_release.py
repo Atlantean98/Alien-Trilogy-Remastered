@@ -4,7 +4,7 @@
 
 Needs the Release build first:
 
-    cmake -S decompilation/cpp -B decompilation/cpp/build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++
+    cmake -S decompilation/cpp -B decompilation/cpp/build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ -DTRILOGY_PUBLIC_ICON=ON
     cmake --build decompilation/cpp/build-release --target recovered_level_explorer
 
 and Python 3.13 with Pillow, which the package carries (players install nothing). Writes
@@ -174,10 +174,21 @@ END END BLOCK "VarFileInfo" BEGIN VALUE "Translation", 0x409, 1200 END END
     paths = [s.encode(e) for s in {str(home), home.as_posix()} for e in ("utf-8", "utf-16-le")]
     name = [home.name.encode(e) for e in ("utf-8", "utf-16-le")] if len(home.name) >= 4 else []
     files = sorted(p for p in OUT.rglob("*") if p.is_file())
+    # The original game's icon (a local tools/package/icon.ico) must not ride along inside any program: a public package
+    # needs the game built with -DTRILOGY_PUBLIC_ICON=ON as well as the launcher's own icon.
+    original_icon = ROOT / "tools/package/icon.ico"
+    icon_images = []
+    if "--public" in sys.argv and original_icon.exists():
+        raw = original_icon.read_bytes()
+        for i in range(int.from_bytes(raw[4:6], "little")):
+            size, offset = int.from_bytes(raw[14 + 16 * i:18 + 16 * i], "little"), int.from_bytes(raw[18 + 16 * i:22 + 16 * i], "little")
+            icon_images.append(raw[offset:offset + min(size, 4096)])
     for f in files:
+        if icon_images and f.suffix.lower() in {".exe", ".dll", ".ico"} and any(image in f.read_bytes() for image in icon_images):
+            raise SystemExit("The original game's icon is in the package (build with -DTRILOGY_PUBLIC_ICON=ON): " + f.relative_to(OUT).as_posix())
         rel = f.relative_to(OUT).as_posix()
         shader = rel.startswith("game/decompilation/cpp/build/shaders/")   # compiled shaders are .bin too
-        if f.suffix.lower() in {".bin", ".cue", ".iso", ".chd", ".map", ".bnd", ".wav", ".fmv", ".rgba", ".pcm", ".str", ".pdb"} and not (shader and f.suffix.lower() == ".bin"):
+        if f.suffix.lower() in {".bin", ".cue", ".iso", ".chd", ".map", ".bnd", ".wav", ".fmv", ".rgba", ".pcm", ".str", ".pdb", ".bgra", ".bgrz"} and not (shader and f.suffix.lower() == ".bin"):
             raise SystemExit("Game data or symbols in the package: " + rel)
         data = f.read_bytes()
         if len(data) >= 64 and hashlib.sha256(data).hexdigest() in forbidden:   # (empty marker files match empty game files)
