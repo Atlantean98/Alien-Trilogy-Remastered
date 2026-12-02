@@ -36,7 +36,7 @@ To build it yourself instead, see [Getting started](#getting-started) below.
 > build was built using Codex GPT Sol 6.1 originally, but will have holes patched using Claude in the future. I also make
 > no money from this, and I don't wish to make any money from this in the future; This is FOR the community, FROM the
 > community. I've loved this game and franchise nearly as much as I love Tomb Raider, so this is a passion project
-> purely!
+> purely! If you find an issue, please be respectful and allow me time to fix the issues!
 >
 > I will always be honest about any AI usage, but I will always keep creative control and auditing, whilst adding my own
 > ideas of modernised add-ons like free-look, 60fps+, anti-aliasing, unique game modes, and more.
