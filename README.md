@@ -21,6 +21,7 @@ live memory while playing, so the port now matches it far more closely:
   frame for frame.
 - **Atmosphere Basement's organic walls** block your way until you blow them up, as in the original.
 - Eggs, pickups, hazards, the facehugger latch, the Handler and ceiling aliens were checked against the original too.
+- **A few of the smaller changes are not in this video.**
 
 Watch the video above for the changes in action.
 
