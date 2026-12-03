@@ -11,6 +11,12 @@ By **Atlantean / NobleElite**. Current version: **v0.9.6-beta**.
 > for PC and consoles. This project is unrelated to it: an unofficial fan port, previously called *Alien Trilogy:
 > Remastered*, now renamed **Alien Trilogy: Atlantean98 Enhanced Version** so the two aren't confused.
 > The download and folder names below still say "Remastered" until the next release renames them.
+>
+> **A note from me:** Thank you all for your help, I will continue to work on this with the fixes and additional game modes, but I may slow
+> down development, and if Atari and/or Nightdive Studios would like me to take this repo down, I will do so.
+>
+> The link to the official Definitive Edition is here: https://www.gog.com/en/game/alien_trilogy_definitive_edition
+> **Please go and wishlist and support the official game!**
 
 ## Coming next: v0.9.7-beta
 
