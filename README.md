@@ -16,6 +16,8 @@ By **Atlantean / NobleElite**. Current version: **v0.9.6-beta**.
 
 [![Alien Trilogy: Atlantean98 Enhanced Version - what's coming in v0.9.7-beta](https://img.youtube.com/vi/yoZnDUhhbtQ/maxresdefault.jpg)](https://youtu.be/yoZnDUhhbtQ)
 
+**Click on the image above to see some of the A/B fixes in action on YouTube!**
+
 A major accuracy update, due next week. It was tested side by side against the original PlayStation game, reading its
 live memory while playing, so the port now matches it far more closely:
 
@@ -27,6 +29,7 @@ live memory while playing, so the port now matches it far more closely:
   frame for frame.
 - **Atmosphere Basement's organic walls** block your way until you blow them up, as in the original.
 - Eggs, pickups, hazards, the facehugger latch, the Handler and ceiling aliens were checked against the original too.
+- **A few of the smaller changes are not in this video.**
 
 Watch the video above for the changes in action.
 
