@@ -10,7 +10,7 @@ By **Atlantean / NobleElite**. Current version: **v0.9.6-beta**.
 
 [![Alien Trilogy: Remastered - what's coming in v0.9.7-beta](https://img.youtube.com/vi/yoZnDUhhbtQ/maxresdefault.jpg)](https://youtu.be/yoZnDUhhbtQ)
 
-**Click on the image above to see some of the A/B fixes in action!**
+**Click on the image above to see some of the A/B fixes in action on YouTube!**
 
 A major accuracy update, due next week. It was tested side by side against the original PlayStation game, reading its
 live memory while playing, so the port now matches it far more closely:
