@@ -16,6 +16,7 @@ By **Atlantean / NobleElite**. Current version: **v0.9.6-beta**.
 > down development, and if Atari and/or Nightdive Studios would like me to take this repo down, I will do so.
 >
 > I am genuinely elated they are making an official remaster, we've all waited so long for this!! Thank you Atari and Nightdive Studios!
+> You bet I'll be playing the Definitive Edition Day One.
 >
 > The link to the official Definitive Edition is here: https://www.gog.com/en/game/alien_trilogy_definitive_edition
 > **Please go and wishlist and support the official game!**
