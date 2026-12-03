@@ -12,7 +12,7 @@ By **Atlantean / NobleElite**. Current version: **v0.9.6-beta**.
 > Remastered*, now renamed **Alien Trilogy: Atlantean98 Enhanced Version** so the two aren't confused.
 > The download and folder names below still say "Remastered" until the next release renames them.
 >
-> **A note from me:** Thank you all for your help, I will continue to work on this with the fixes and additional game modes for this repo, but I may slow
+> Thank you all for your help, I will continue to work on this with the fixes and additional game modes for this repo, but I may slow
 > down development, and if Atari and/or Nightdive Studios would like me to take this repo down, I will do so.
 >
 > I am genuinely elated they are making an official remaster, we've all waited so long for this!! Thank you Atari and Nightdive Studios!
