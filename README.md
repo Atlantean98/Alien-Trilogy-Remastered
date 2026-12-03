@@ -1,4 +1,4 @@
-# Alien Trilogy: Remastered
+# Alien Trilogy: Atlantean98 Enhanced Version
 
 A native Windows port of *Alien Trilogy* (Probe/Acclaim, 1996). The game's logic was recovered from the original
 executable as C++, routine by routine, and runs on the PlayStation version's data from your own disc, with modern
@@ -6,11 +6,15 @@ rendering and controls and a set of new modes.
 
 By **Atlantean / NobleElite**. Current version: **v0.9.6-beta**.
 
+> **Not the official remaster.** Nightdive Studios and Atari have announced their own remaster of the game,
+> [*Alien Trilogy: Definitive Edition*](https://www.pcgamer.com/games/fps/the-scariest-fps-of-the-90s-is-getting-a-modern-remaster-from-nightdive-studios/),
+> for PC and consoles. This project is unrelated to it: an unofficial fan port, previously called *Alien Trilogy:
+> Remastered*, now renamed **Alien Trilogy: Atlantean98 Enhanced Version** so the two aren't confused.
+> The download and folder names below still say "Remastered" until the next release renames them.
+
 ## Coming next: v0.9.7-beta
 
-[![Alien Trilogy: Remastered - what's coming in v0.9.7-beta](https://img.youtube.com/vi/yoZnDUhhbtQ/maxresdefault.jpg)](https://youtu.be/yoZnDUhhbtQ)
-
-**Click on the image above to see some of the A/B fixes in action on YouTube!**
+[![Alien Trilogy: Atlantean98 Enhanced Version - what's coming in v0.9.7-beta](https://img.youtube.com/vi/yoZnDUhhbtQ/maxresdefault.jpg)](https://youtu.be/yoZnDUhhbtQ)
 
 A major accuracy update, due next week. It was tested side by side against the original PlayStation game, reading its
 live memory while playing, so the port now matches it far more closely:
@@ -23,7 +27,6 @@ live memory while playing, so the port now matches it far more closely:
   frame for frame.
 - **Atmosphere Basement's organic walls** block your way until you blow them up, as in the original.
 - Eggs, pickups, hazards, the facehugger latch, the Handler and ceiling aliens were checked against the original too.
-- **A few of the smaller changes are not in this video.**
 
 Watch the video above for the changes in action.
 
