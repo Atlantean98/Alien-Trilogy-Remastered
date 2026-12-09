@@ -12,6 +12,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Diagnostics;
 using System.Collections.Generic;
+// Who this helper is, shown in its file properties (antivirus engines distrust programs with no identity).
+[assembly: System.Reflection.AssemblyTitle("Alien Trilogy: Remastered co-op connection helper")]
+[assembly: System.Reflection.AssemblyDescription("Encrypted (TLS) network link between two players in co-op; started by the game.")]
+[assembly: System.Reflection.AssemblyCompany("Atlantean / NobleElite")]
+[assembly: System.Reflection.AssemblyProduct("Alien Trilogy: Remastered")]
+[assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Atlantean / NobleElite (MIT License)")]
+[assembly: System.Reflection.AssemblyVersion("0.9.7.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.9.7.0")]
 // Windows SslStream/SChannel supplies TLS; game traffic never uses plaintext TCP.
 class CoopSecureTransport {
  const uint Magic=0x504f4341;const int Maximum=8*1024*1024;

@@ -15,7 +15,7 @@
 namespace explorer_state {
 
 constexpr unsigned Magic = 0x53535441;   // "ATSS"
-constexpr unsigned Version = 1;
+constexpr unsigned Version = 2;   // 2: 0.9.7 adds the player's fall/rise state
 constexpr unsigned Slots = 3;
 constexpr unsigned Limit = 1u << 20;   // the most entries any one list may hold
 

@@ -40,6 +40,7 @@ struct WorldPlayerState {
     std::uint16_t region{};
     std::uint32_t pressedInput{};
     std::uint16_t useMask{};
+    std::int16_t speed{-1}; // 0x80099ff0, the speed a ramp's slide pushes back against (backing up and strafing count too); -1: take localMovement[2]
     Matrix3s scratchRotation{}; // original temporary matrix at 0xa0a28
 };
 // Remaining services are visibility/region updates, damage and map interaction.

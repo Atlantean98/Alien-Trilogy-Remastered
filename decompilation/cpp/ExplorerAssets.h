@@ -2,6 +2,7 @@
 // Host asset/display adapters; these are not counted as recovered routines.
 #include "PlayerControl.h"
 #include <filesystem>
+#include <functional>
 #include <array>
 #include <map>
 #include <string>
@@ -20,12 +21,19 @@ public:
     std::vector<ExplorerTextureRect> rects;
     std::map<unsigned,std::vector<unsigned>> pages;
 };
-struct ExplorerDoor {unsigned record{},cell{},rotation{},lock{},hold{},baseAttribute{};int x{},z{},floor{},ceiling{};float amount{},previous{};unsigned remaining{};bool target{};std::vector<unsigned> cells;};
+// state follows the PlayStation's door tasks (0x80022920 closed, 0x80022b18 opening, 0x800227bc holding, 0x80022838 open and
+// waiting, 0x800229b0 closing); step is the task's travel count and raised the cells' ceiling above the floor, in 32s.
+struct ExplorerDoor {unsigned record{},cell{},rotation{},lock{},hold{},baseAttribute{};int x{},z{},floor{},ceiling{};float amount{},previous{};unsigned remaining{};bool target{};std::vector<unsigned> cells;
+    enum State:unsigned{Closed,Opening,Holding,Waiting,Closing};unsigned state{},step{},raised{},steps{30},gx{},gz{};
+    bool scripted{};   // Survival's spawn doors: target and remaining are set from outside, no counters
+};
 namespace trilogy::coop {struct Writer;struct Reader;}
 class ExplorerDoors {
 public:
     void load(trilogy::original::PlayerControlMemory,int travel=1376);
     void tick(trilogy::original::PlayerControlMemory,int playerX,int playerZ,const std::function<bool(const ExplorerDoor&)>& extra={});
+    void open(trilogy::original::PlayerControlMemory,unsigned index);   // a closed door whose counter is full starts opening now
+    std::function<void(unsigned sound,const ExplorerDoor&)> sound;   // 0x2a starting, 0x2b stopping
     std::vector<ExplorerDoor> entries;unsigned opened{},closed{};
     void saveState(trilogy::coop::Writer&)const;void loadState(trilogy::coop::Reader&);   // save states (ExplorerSaveState.h)
 };

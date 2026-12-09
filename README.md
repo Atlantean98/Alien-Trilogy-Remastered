@@ -4,13 +4,13 @@ A native Windows port of *Alien Trilogy* (Probe/Acclaim, 1996). The game's logic
 executable as C++, routine by routine, and runs on the PlayStation version's data from your own disc, with modern
 rendering and controls and a set of new modes.
 
-By **Atlantean / NobleElite**. Current version: **v0.9.6-beta**.
+By **Atlantean / NobleElite**. Current version: **v0.9.7-beta**.
 
 > **Not the official remaster.** Nightdive Studios and Atari have announced their own remaster of the game,
 > [*Alien Trilogy: Definitive Edition*](https://www.pcgamer.com/games/fps/the-scariest-fps-of-the-90s-is-getting-a-modern-remaster-from-nightdive-studios/),
 > for PC and consoles. This project is unrelated to it: an unofficial fan port, previously called *Alien Trilogy:
 > Remastered*, now renamed **Alien Trilogy: Atlantean98 Enhanced Version** so the two aren't confused.
-> The download and folder names below still say "Remastered" until the next release renames them.
+> The download and folder names below still say "Remastered" for now.
 >
 > Thank you all for your help, I will continue to work on this with the fixes and additional game modes for this repo, but I may slow
 > down development, and if Atari and/or Nightdive Studios would like me to take this repo down, I will do so.
@@ -21,14 +21,15 @@ By **Atlantean / NobleElite**. Current version: **v0.9.6-beta**.
 > The link to the official Definitive Edition is here: https://www.gog.com/en/game/alien_trilogy_definitive_edition
 > **Please go and wishlist and support the official game!**
 
-## Coming next: v0.9.7-beta
+## New in v0.9.7-beta
 
 [![Alien Trilogy: Atlantean98 Enhanced Version - what's coming in v0.9.7-beta](https://img.youtube.com/vi/yoZnDUhhbtQ/maxresdefault.jpg)](https://youtu.be/yoZnDUhhbtQ)
 
 **Click on the image above to see some of the A/B fixes in action on YouTube!**
 
-A major accuracy update, due next week. It was tested side by side against the original PlayStation game, reading its
-live memory while playing, so the port now matches it far more closely:
+A major accuracy update, out now. It was tested side by side against the original PlayStation game, reading its
+live memory while playing, so the port now matches it far more closely. The full list is in the
+[release notes](../../releases/tag/v0.9.7-beta); the highlights:
 
 - **Enemy AI rebuilt from the original's code.** Xenomorphs, dogs, warriors, Queens and the human enemies chase, flank
   and give up as they do on the PlayStation, at its speeds, and they see you and wake up in the same places.
@@ -38,6 +39,8 @@ live memory while playing, so the port now matches it far more closely:
   frame for frame.
 - **Atmosphere Basement's organic walls** block your way until you blow them up, as in the original.
 - Eggs, pickups, hazards, the facehugger latch, the Handler and ceiling aliens were checked against the original too.
+- **Sound** at the original's volumes, a tidier **Options** menu split into Display, Graphics and Modern Enhancements,
+  and fewer antivirus false alarms.
 - **A few of the smaller changes are not in this video.**
 
 Watch the video above for the changes in action.
@@ -58,8 +61,8 @@ troubleshooting. No game files are included in the release or in this repository
 finished), but the Windows version runs well through Proton GE. The release's `README.md` has a *Playing on Linux*
 section with the steps.
 
-**Antivirus warning?** A few antivirus engines (4 of 66 on VirusTotal for v0.9.5-beta) flag the release with generic
-heuristic labels such as "GenKryptik". It's a false positive. New programs that aren't code-signed often trip these,
+**Antivirus warning?** A few antivirus engines (one each on the launcher and the co-op helper on VirusTotal for
+v0.9.7-beta) flag the release with generic machine-learning or heuristic labels. It's a false positive. New programs that aren't code-signed often trip these,
 especially ones that unpack files, as the launcher does from your disc. The rest report it clean, every release is built
 from the source in this repository, and the detections have been reported to the vendors. Only download the game from
 this repository's [Releases](../../releases) page.

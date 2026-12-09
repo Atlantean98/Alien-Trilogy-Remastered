@@ -15,13 +15,17 @@ public:
     void ambient(unsigned source,unsigned slot,float gain,float pan,bool active,float x=0,float z=0,bool positional=false);
     void movie(const std::filesystem::path&);void movie(const std::vector<short>& stereo,unsigned rate);void stopMovie();void pauseMovie(bool);
     void headphones(bool);void listener(float x,float z,float yaw);
-    enum class CueType : unsigned {Centered,Positioned,Weapon};
+    enum class CueType : unsigned {Centered,Positioned,Weapon,WeaponLoopGain};
     struct ReplayCue {CueType type;unsigned slot;float x,z;};
     std::function<void(const ReplayCue&)> replayCue;
+    static constexpr unsigned Pickup=0x40000;   // or'd into play's slot: a pickup's sound, always 8191 in the original (0x80039684)
+    static constexpr unsigned Loud=0x10000,Loudest=0x20000;   // or'd into playAt's slot: the PS1's loud (1) or loudest (3) distance curve
     void playAt(unsigned slot,float x,float z);
     unsigned validateSpatialMixer();unsigned validateMovieMixer(const std::filesystem::path&);unsigned validateMovieMixer(const std::vector<short>& stereo,unsigned rate);
     void playMenu(unsigned event);
     void playWeapon(unsigned slot,bool loop=false);
+    void weaponLoopGain(float gain);   // the flame loop's level (1 full); 0 stops it
+    float lastLoopGain=0;
     double soundSeconds(unsigned slot)const;   // development: a loaded sound's length
     void play(unsigned slot,float gain=1,float pan=0);void music(bool);
     unsigned ps1WeaponSamples()const;unsigned ps1PermanentSamples()const;unsigned ps1LevelSamples()const;unsigned musicTrack()const;unsigned slots()const;unsigned missingSamples()const;bool hasSample(unsigned slot)const;unsigned sampleLength(unsigned slot)const;bool musicAvailable()const;bool ready()const;

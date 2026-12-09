@@ -2,6 +2,7 @@
 #include "ExplorerLogic.h"
 #include "DoorRuntime.h"
 #include "PickupRuntime.h"
+#include <array>
 #include <cmath>
 #include <algorithm>
 #include <stdexcept>
@@ -17,7 +18,7 @@ void ExplorerLogic::load(PlayerControlMemory m,ExplorerDoors& doors,bool repeatG
         m.b(p+25,1);m.w(0xa0bc8+kind*2,m.w(0xa0bc8+kind*2)+1);panels.push_back({i,kind,m.b(raw+14),cell,int(x*512+256)-m.w(0xa0c34),int(m.b(cell+11))*32,int(z*512+256)-m.w(0xa0c36)});
     }
     m.w(0xa0c0a,doors.entries.size());m.w(0xa0c0c,m.w(0xa0c22));
-    for(unsigned i=0;i<doors.entries.size();++i){auto p=Doors+i*32;for(unsigned j=0;j<32;++j)m.b(p+j,0);auto& d=doors.entries[i];m.b(p+24,m.b(d.record+2));m.b(p+26,d.lock);m.b(p+27,0);if(!d.lock){powered[i]=true;d.target=true;}if(!d.lock||d.target){m.b(p+24,m.b(p+24)|128);m.w(0xa0b28,m.w(0xa0b28)+1);}}
+    for(unsigned i=0;i<doors.entries.size();++i){auto p=Doors+i*32;for(unsigned j=0;j<32;++j)m.b(p+j,0);auto& d=doors.entries[i];m.b(p+24,m.b(d.record+2));m.b(p+26,d.lock);m.b(p+27,0);if(!d.lock)powered[i]=true;if(!d.lock||d.target){m.b(p+24,m.b(p+24)|128);m.w(0xa0b28,m.w(0xa0b28)+1);}}
     for(unsigned i=0;i<m.w(0xa0c22);++i){auto p=m.d(0xa0c60)+i*16;ExplorerLift lift{};lift.record=p;lift.gx=m.b(p);lift.gz=m.b(p+1);lift.width=m.b(p+2);lift.height=m.b(p+3);lift.low=m.b(p+4)*32;lift.high=m.b(p+5)*32;lift.flags=m.b(p+7);lift.hold=m.b(p+9);lift.threshold=m.b(p+10);lift.progress=m.b(p+11);lift.model=m.b(p+12);lift.x=int(lift.gx*512+256)-m.w(0xa0c34);lift.z=int(lift.gz*512+256)-m.w(0xa0c36);lift.atHigh=lift.targetHigh=(lift.flags&1)!=0;if(m.b(p+8))lift.flags|=64;if(lift.atHigh)lift.flags|=32;lift.y=lift.previous=lift.atHigh?lift.high:lift.low;if(lift.gx+lift.width>m.w(0xa0c30)||lift.gz+lift.height>m.w(0xa0c32))throw std::runtime_error("Lift rectangle outside grid");lifts.push_back(lift);
         for(unsigned z=0;z<lift.height;++z)for(unsigned x=0;x<lift.width;++x)m.b(m.d(0xa0c40)+((lift.gz+z)*m.w(0xa0c30)+lift.gx+x)*16+11,lift.y/32);
     }
@@ -36,7 +37,8 @@ bool ExplorerLogic::lineOfSight(PlayerControlMemory m,int x,int z,int tx,int tz)
     unsigned steps=unsigned(std::hypot(tx-x,tz-z)/96)+1;
     for(unsigned i=1;i<steps;++i){int cx=(x+(tx-x)*int(i)/int(steps)+m.w(0xa0c34))>>9,cz=(z+(tz-z)*int(i)/int(steps)+m.w(0xa0c36))>>9;if(cx<0||cz<0||cx>=m.w(0xa0c30)||cz>=m.w(0xa0c32))return false;if(cx==((tx+m.w(0xa0c34))>>9)&&cz==((tz+m.w(0xa0c36))>>9))continue;auto p=m.d(0xa0c40)+(cz*m.w(0xa0c30)+cx)*16;if((m.b(p+7)&128)||m.b(p+13)<=m.b(p+11))return false;}return true;
 }
-void ExplorerLogic::open(ExplorerDoors& doors,unsigned i){auto& d=doors.entries[i];if(!d.target)++doors.opened;d.target=true;d.remaining=d.hold?std::max(90u,d.hold):0u;}
+// A counter that reaches the lock lets the door's own task start it (0x80022920); one already moving or open is left alone.
+void ExplorerLogic::open(PlayerControlMemory m,ExplorerDoors& doors,unsigned i){doors.open(m,i);}
 // 0x40db0: projectile-entered action cells use flag 2 and p+31 as the latch.
 void ExplorerLogic::projectile(PlayerControlMemory m,ExplorerDoors& doors,unsigned p){
  auto pos=m.d(p);int x=(m.s(pos)+m.w(0xa0c34))>>9,z=(m.s(pos+4)+m.w(0xa0c36))>>9;
@@ -85,19 +87,22 @@ bool ExplorerLogic::runAction(PlayerControlMemory m,ExplorerDoors& doors,unsigne
 // Queen death uses this route to unlock its exit without player interaction.
 bool ExplorerLogic::command(PlayerControlMemory m,ExplorerDoors& doors,unsigned index){return runCommands(m,doors,index,true,false);}
 bool ExplorerLogic::runCommands(PlayerControlMemory m,ExplorerDoors& doors,unsigned pc,bool use,bool alreadyInCell){
-    unsigned budget=512;bool success=false;
+    // 0x406ec runs steps until one returns 0, keeping the work already done. L141's battery panel (object 68) loops
+    // (unlock door 1, start lift 6, unlock door 1 again...): the original stops when it meets the lift already moving, so
+    // a chain that comes back to a step it has already run ends there, with its work kept.
+    unsigned budget=512;bool success=false;std::array<bool,256> ran{};
     auto service=[&](PlayerControlMemory&,unsigned routine,unsigned a,unsigned,unsigned){if(routine==0x40460&&sound)sound(a);return PlayerControlResult{};};
-    while(pc!=255){if(pc>=commandCount||!budget--){message=L"Invalid level action";return false;}auto p=commands+pc*4;unsigned op=m.b(p),delta=m.b(p+2),target=m.b(p+3);
+    while(pc!=255){if(pc>=commandCount||!budget--){message=L"Invalid level action";return false;}if(ran[pc])break;ran[pc]=true;auto p=commands+pc*4;unsigned op=m.b(p),delta=m.b(p+2),target=m.b(p+3);
         switch(op){
         case 0:if(alreadyInCell||target>=m.w(0xa0c3c))return false;if(lightChange)lightChange(delta,target);success=true;break; // light variants are reflected by texture/panel state below
         case 1:case 6:{if(target>=doors.entries.size()||(op==6&&!use)||(op==1&&alreadyInCell))return false;
             // A door already unlocked (no lock, or unlocked by another switch or its other side's request): that step is
-            // done, so the chain carries on (else a switch pressed afterwards stops short of its later steps).
-            if(!(m.b(Doors+target*32+24)&24)&&m.b(Doors+target*32+27)>=m.b(Doors+target*32+26)){if(op==6)open(doors,target);success=true;break;}unsigned result=op==1?incrementDoorUnlock(m,delta,target,service):requestDoorOpen(m,delta,target,service);if(!result){message=L"Power or another switch is required";return false;}if(m.b(Doors+target*32+27)>=m.b(Doors+target*32+26)){open(doors,target);if(op==1&&!(m.b(Doors+target*32+24)&64))powered[target]=true;}success=true;break;}
+            // done, so the chain carries on (else a switch pressed afterwards stops short of its later steps). So is one still moving.
+            if((m.b(Doors+target*32+24)&24)||m.b(Doors+target*32+27)>=m.b(Doors+target*32+26)){if(op==6)open(m,doors,target);success=true;break;}unsigned result=op==1?incrementDoorUnlock(m,delta,target,service):requestDoorOpen(m,delta,target,service);if(!result)return false;if(m.b(Doors+target*32+27)>=m.b(Doors+target*32+26)){open(m,doors,target);if(op==1&&!(m.b(Doors+target*32+24)&64))powered[target]=true;}success=true;break;}
         case 2:if(alreadyInCell||target>=m.w(0xa0c1c))return false;if(triggerPickup)triggerPickup(delta,target);success=true;break;
         case 3:if(alreadyInCell||target>=m.w(0xa0c1a))return false;if(spawnEnemy)spawnEnemy(delta,target);success=true;break;
         case 4:if(!use||target>=m.w(0xa0c1e))return false;if(reusingPowered&&panelOn(m,target)){success=true;break;}if(!activateMapObject(m,target,delta,service)){auto kind=m.b(Objects+target*40+24);message=(kind==22||kind==26)&&!panelOn(m,target)&&!m.w(0xa0ad2)?L"Battery required":L"Panel already activated";return false;}++activated;armed.push_back(target);success=true;break;
-        case 5:case 7:{if(alreadyInCell||target>=lifts.size())return false;auto& lift=lifts[target];if(lift.moving||lift.remaining||lift.progress>=lift.threshold||(op==5&&int(lift.progress)<int(lift.threshold)-1)){message=L"Lift requires another switch";return false;}lift.progress=static_cast<unsigned char>(lift.progress+delta);if(lift.progress>=lift.threshold&&!(lift.flags&128)){lift.flags|=128;m.w(0xa0b2a,m.w(0xa0b2a)+1);}if(lift.progress>=lift.threshold){lift.targetHigh=!lift.atHigh;lift.moving=true;if(sound)sound(94);}success=true;break;}
+        case 5:case 7:{if(alreadyInCell||target>=lifts.size())return false;auto& lift=lifts[target];if(lift.moving||lift.remaining||lift.progress>=lift.threshold||(op==5&&int(lift.progress)<int(lift.threshold)-1))return false;lift.progress=static_cast<unsigned char>(lift.progress+delta);if(lift.progress>=lift.threshold&&!(lift.flags&128)){lift.flags|=128;m.w(0xa0b2a,m.w(0xa0b2a)+1);}if(lift.progress>=lift.threshold){lift.targetHigh=!lift.atHigh;lift.moving=true;liftNoise(94,lift,true);}success=true;break;}
         case 9:if(alreadyInCell)return false;if(textureChange)textureChange(delta,target);success=true;break;
         case 255:break;
         case 8:if(exit&&!exit()){if(message.empty())message=L"Mission objectives incomplete — press B";return false;}if(message.empty())message=L"Extraction complete";success=true;break;   // exit() may say why it refused, or where it led
@@ -113,12 +118,10 @@ std::wstring ExplorerLogic::use(PlayerControlMemory m,ExplorerDoors& doors,int x
     // 0x36950: an already-latched panel returns silently, without another cue.
     if(selected){if(panelOn(m,selected->index)){const auto kind=m.b(Objects+selected->index*40+24);
         if(kind!=22&&kind!=26)return {};message.clear();if(reusePoweredPanel(m,doors,selected->index))return L"Panel activated";return message;}auto i=panelAction(m,selected->index);if(!i)return L"No action linked to this panel";if(action(m,doors,i,true))return L"Panel activated";return message.empty()?L"Panel inactive":message;}
-    best=1400;unsigned chosen=unsigned(doors.entries.size());for(unsigned i=0;i<doors.entries.size();++i){auto& d=doors.entries[i];double dx=d.x-x,dz=d.z-z,dist=std::hypot(dx,dz);if(dist<best&&(dist<400||(dx*fx+dz*fz)/std::max(1.,dist)>.55)){chosen=i;best=dist;}}
-    if(chosen<doors.entries.size()){
-        if(powered[chosen]){open(doors,chosen);if(sound)sound(42);return L"Door activated";}
-        for(unsigned i=1;i<actionCount;++i)if(has(m,i,6,chosen)&&!has(m,i,4,256)){if(action(m,doors,i,true)){if(sound)sound(42);return L"Door activated";}return message.empty()?L"Door locked":message;}
-        return L"Activate the linked power or battery panel";
-    }
+    // A door's use-to-open steps (op 6) belong to the cells beside it on the side that may open it: Use fires the action of
+    // the cell the player stands in, so from the far side a door with none there stays shut.
+    {const int cx=(x+m.w(0xa0c34))>>9,cz=(z+m.w(0xa0c36))>>9;if(cx>=0&&cz>=0&&cx<m.w(0xa0c30)&&cz<m.w(0xa0c32)){const unsigned id=m.b(m.d(0xa0c40)+(cz*m.w(0xa0c30)+cx)*16+15);
+        if(id&&has(m,id,6,256)){if(action(m,doors,id,true))return L"Door activated";return message;}}}
     return {};
 }
 std::wstring ExplorerLogic::tick(PlayerControlMemory m,ExplorerDoors& doors,int x,int y,int z,bool advance){
@@ -127,15 +130,14 @@ std::wstring ExplorerLogic::tick(PlayerControlMemory m,ExplorerDoors& doors,int 
     for(auto& panel:panels)if(panel.kind==32){auto p=Objects+panel.index*40;if(m.w(p+26)&&m.s(p+12)>-256)m.w(p+12,m.s(p+12)-8);}
 
     for(auto& lift:lifts){lift.previous=lift.y;
-        if(!lift.moving&&lift.remaining){if(!--lift.remaining){lift.targetHigh=!lift.atHigh;lift.moving=true;if(sound)sound(94);}}
+        if(!lift.moving&&lift.remaining){if(!--lift.remaining){lift.targetHigh=!lift.atHigh;lift.moving=true;liftNoise(94,lift,false);}}
         if(!lift.threshold&&!lift.moving&&!lift.remaining&&lift.progress==0){lift.targetHigh=!lift.atHigh;lift.moving=true;lift.progress=1;if(!(lift.flags&128)){lift.flags|=128;m.w(0xa0b2a,m.w(0xa0b2a)+1);}}
-        if(lift.moving){int target=lift.targetHigh?lift.high:lift.low,speed=(lift.flags&16)?64:32;lift.y+=std::clamp(target-lift.y,-speed,speed);if(lift.y==target){lift.moving=false;lift.atHigh=lift.targetHigh;if(lift.hold&&((lift.flags&64)||(lift.atHigh!=((lift.flags&32)!=0))))lift.remaining=lift.hold;else{lift.progress=0;lift.remaining=0;}if(sound)sound(95);}}
+        if(lift.moving){int target=lift.targetHigh?lift.high:lift.low,speed=(lift.flags&16)?64:32;lift.y+=std::clamp(target-lift.y,-speed,speed);if(lift.y==target){lift.moving=false;lift.atHigh=lift.targetHigh;if(lift.hold&&((lift.flags&64)||(lift.atHigh!=((lift.flags&32)!=0))))lift.remaining=lift.hold;else{lift.progress=0;lift.remaining=0;}liftNoise(95,lift,false);}}
         for(unsigned z=0;z<lift.height;++z)for(unsigned x=0;x<lift.width;++x)m.b(m.d(0xa0c40)+((lift.gz+z)*m.w(0xa0c30)+lift.gx+x)*16+11,lift.y/32);
         // Crates, barrels and the like standing on the lift ride it (they keep the height they had when the level loaded otherwise).
         for(unsigned o=0;o<m.w(0xa0c1e);++o){const auto p=Objects+o*40,cell=m.d(p+20);if(!cell||cell<m.d(0xa0c40))continue;const unsigned at=(cell-m.d(0xa0c40))/16,ox=at%m.w(0xa0c30),oz=at/m.w(0xa0c30);
             if(ox>=lift.gx&&ox<lift.gx+lift.width&&oz>=lift.gz&&oz<lift.gz+lift.height)m.w(p+2,lift.y);}
     }
-    for(unsigned i=0;i<doors.entries.size();++i){auto& d=doors.entries[i];auto p=Doors+i*32;if(!d.target&&d.amount==0&&d.lock&&m.b(p+27)>=d.lock&&!powered[i])m.b(p+27,(m.b(p+24)&64)?0:d.lock-1);}
     }
     std::wstring result;
     // A refused floor action must retry after its switch prerequisite is met.

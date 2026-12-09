@@ -47,7 +47,7 @@ void damageEntity(Mem m,unsigned e,std::uint16_t damage,std::uint16_t lethalFlag
     if(m.b(e+0x74)==7&&m.s(e+0x58)<=25)effect(m,f,0x560a4,32);
     if(m.s(e+0x58)<=0){
         auto kind=m.b(e+0x74);
-        if(kind==2&&(nextGameRandom(m)&1))effect(m,f,0x560a4,30);
+        /* the DOS build's speech (0x560a4) rolled a random number here; the PlayStation doesn't (0x8002bee4) */
         if(kind>=2&&kind<=14&&kind!=7&&kind!=10&&lethalFlags)m.b(e+0x6c,m.b(e+0x6c)|32);
         effect(m,f,0x30518,e);
     }else if(reducedEnemyPain&&(nextGameRandom(m)&3)){auto kind=m.b(e+0x74);if(kind!=8&&kind!=9)m.w(e+0x4e,kind==7?18:16);}
@@ -55,7 +55,7 @@ void damageEntity(Mem m,unsigned e,std::uint16_t damage,std::uint16_t lethalFlag
 }
 void emitEntityHitEffect(Mem m,unsigned e,unsigned p,const Service& f) {
     auto kind=m.b(e+0x74);if(kind<1||kind>14)return;
-    if(kind==7&&!(nextGameRandom(m)&7))effect(m,f,0x560a4,4);
+    /* the DOS build's speech (0x560a4) rolled a random number here; the PlayStation doesn't (0x80024d80) */
     effect(m,f,0x2a6e0,p,kind==13?10:kind>=10?8:9);
 }
 std::uint32_t collideProjectileWithEntities(Mem m,unsigned p,const Service& f,bool ignoreRegions) {
@@ -72,7 +72,7 @@ std::uint32_t collideProjectileWithEntities(Mem m,unsigned p,const Service& f,bo
         if(m.s(e)==-1&&m.s(e+4)==-1)continue;
         if(ignoreRegions){ // Player hit range follows the fully black fog boundary.
             constexpr double angle=6.283185307179586/4096;double yaw=m.s(0xa0ba2)*angle,pitch=-m.s(0xa0ba8)*angle;
-            double dx=m.s(e)-m.s(0xa0a48),dy=m.s(e+2)-m.s(0xa0a4a)-768,dz=m.s(e+4)-m.s(0xa0a4c);double depth=dy*std::sin(pitch)+(-dx*std::sin(yaw)+dz*std::cos(yaw))*std::cos(pitch);if(depth>=5100)continue;
+            double dx=m.s(e)-m.s(0xa0a48),dy=m.s(e+2)-m.s(0xa0a4a)-768,dz=m.s(e+4)-m.s(0xa0a4c);double depth=dy*std::sin(pitch)+(-dx*std::sin(yaw)+dz*std::cos(yaw))*std::cos(pitch);if(playerHitRangeScale>1&&depth>=5100*playerHitRangeScale)continue;   // Bullet range: Match draw distance only; on the PS1 (0x80024380) a round's lifetime alone limits its reach
         }
 
         auto dx=distance(sx(m.s(pos)),m.b(0x9e0a8)?m.d(0x3f92f4+peer):sx(m.s(e)));

@@ -37,7 +37,7 @@ void startEntityAnimation(Mem m,unsigned e,std::int16_t animation) {
 }
 void enterEntityPain(Mem m,unsigned e,const Service&) {
     auto kind=m.b(e+0x74);if(kind==8||kind==9)return;
-    m.b(e+0x6f,6);m.w(e+0x4e,kind==7?18:16);reverseVertical(m,e);
+    m.b(e+0x6f,6);m.w(e+0x4e,16);reverseVertical(m,e);   // 16 ticks for every kind, the PlayStation's (0x8002bcb0); the DOS build gave its Queen 18
     switch(m.b(e+0x74)) {
         case 1:{auto state=m.d(m.d(e+0xc0)+12);if(state==0||state==2)startEntityAnimation(m,e,state==0?3:4);break;}
         case 2:case 11:case 12:case 14:kick(m,e);startEntityAnimation(m,e,8);break;
@@ -67,7 +67,7 @@ void enterEntityDeath(Mem m,unsigned e,const Service& f) {
         constexpr int animations[]={0,1,9,11,11,13,10,15,8,10,25,10,10,11,9};
         if(kind==7)m.b(e+0xb6,m.b(e+0xb6)&0xdf);
         startEntityAnimation(m,e,animations[kind]);
-        if(kind==7&&(nextGameRandom(m)&3))call(m,f,0x560a4,42);
+        /* the DOS build's speech (0x560a4) rolled a random number here; the PlayStation doesn't (0x8002b804) */
     }
 }
 void applyAreaBlast(Mem m,unsigned position,unsigned sourceCell,const Service& f) {

@@ -6,6 +6,7 @@ struct ExplorerBulletTrail {
  trilogy::original::Vec3s start,end;
  std::array<unsigned char,3> color,endColor;
  unsigned lines=1;
+ int barrel=-1;   // a round of the player's own: the gun it left (0 pistol, 2 pulse rifle, 4 smartgun) to draw it from up close
 };
 // Host adapter for the verified 0x2d004 dispatch and 0x2ccfc line packets.
 inline std::optional<ExplorerBulletTrail> explorerBulletTrail(trilogy::original::PlayerControlMemory m,unsigned p){

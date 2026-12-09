@@ -132,7 +132,7 @@ To uninstall, delete the folder.
 | The game window doesn't open, or closes at once | Pick a different renderer in the launcher (try DirectX 11, then Software) and update your graphics drivers. If it still fails, report it with that session's log (see below). |
 | No movies | Click **RE-IMPORT DISC** (imports made before v0.9.6 needed FFmpeg for them; now nothing does). |
 | Windows SmartScreen warns about the launcher | The launcher isn't code-signed. Choose *More info → Run anyway* if you trust where you got it from. |
-| Your antivirus flags the game or the launcher (for example "GenKryptik" or "Kryptik") | A false positive from a few engines' generic heuristics. New, unsigned programs, especially ones that unpack files as the launcher does from your disc, often trip them. Most engines report the release clean (see the VirusTotal link in the release notes), and it's built from the public source on GitHub. Restore the file from quarantine, add the game's folder as an exception, and report it to your antivirus as a false positive. Only do this with the zip from the project's GitHub Releases page. |
+| Your antivirus flags the game, the launcher or the co-op helper (for example a "Generic", "ml.score" or "Kryptik" label) | A false positive from a few engines' generic heuristics. New, unsigned programs, especially ones that unpack files as the launcher does from your disc, often trip them. Almost every engine reports the release clean, and it's built from the public source on GitHub. Restore the file from quarantine, add the game's folder as an exception, and report it to your antivirus as a false positive. Only do this with the zip from the project's GitHub Releases page. |
 
 ## Reporting a problem
 

@@ -128,14 +128,21 @@ BEGIN BLOCK "StringFileInfo" BEGIN BLOCK "040904b0" BEGIN
  VALUE "ProductName", "Alien Trilogy: Remastered"
  VALUE "ProductVersion", "{VERSION}"
  VALUE "LegalCopyright", "Copyright (c) 2026 Atlantean / NobleElite (MIT License)"
+ VALUE "InternalName", "AlienTrilogyLauncher"
+ VALUE "OriginalFilename", "Alien Trilogy Remastered.exe"
+ VALUE "Comments", "Imports the player's own game disc and starts the game."
 END END BLOCK "VarFileInfo" BEGIN VALUE "Translation", 0x409, 1200 END END
 ''')
     subprocess.run([str(tc / "bin/llvm-rc.exe"), "/fo", "launcher.res", "launcher.rc"], cwd=OUT, check=True)
     launcher = OUT / "Alien Trilogy Remastered.exe"
-    subprocess.run([str(tc / "bin/clang++.exe"), "-std=c++20", "-O2", "-s", "-static", "-municode", "-mwindows",
+    subprocess.run([str(tc / "bin/clang++.exe"), "-std=c++20", "-O2", "-municode", "-mwindows",
                     f"-ffile-prefix-map={ROOT}=.", f"-ffile-prefix-map={tc}=toolchain",
                     "-I", str(ROOT / "decompilation/cpp"), str(ROOT / "tools/package/launcher.cpp"), str(OUT / "launcher.res"),
                     "-o", str(launcher), "-lcomctl32", "-lcomdlg32", "-lshell32", "-luser32", "-lgdi32"], check=True)
+    # linked like the game, against the C++ runtime DLLs beside it rather than one large static program: antivirus
+    # machine-learning engines flagged the static launcher (a dropper-like shape) but never the game
+    for dll in ("libc++.dll", "libunwind.dll"):
+        shutil.copy2(bin_ / dll, OUT / dll)
     for f in ("launcher.rc", "launcher.res", "launcher.manifest", "launcher.ico"):
         (OUT / f).unlink(missing_ok=True)
     # documents

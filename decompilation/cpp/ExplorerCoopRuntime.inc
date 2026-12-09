@@ -92,10 +92,13 @@ class ExplorerCoopRuntime {
  void hooks(){
   s.coopSound=[this](unsigned slot,bool weapon){sound(slot,weapon,s.player.position[0],s.player.position[2]);};
   auto worldSound=[this](unsigned slot){sound(slot,false,s.player.position[0],s.player.position[2]);s.audio->play(slot);};
-  s.objects.sound=s.logic.sound=s.pickups.sound=worldSound;
-  slots[1-selected].pickups.sound=worldSound;
+  auto pickupSound=[this](unsigned slot){sound(slot,false,s.player.position[0],s.player.position[2]);s.audio->play(slot|ExplorerAudio::Pickup);};   // 8191, the original's pickup volume
+  s.objects.sound=s.logic.sound=worldSound;s.pickups.sound=pickupSound;
+  s.objects.soundAt=[this](unsigned slot,int x,int z){sound(slot,false,x,z);s.audio->playAt(slot,float(x),float(z));};
+  s.logic.liftSound=[this](unsigned slot,int x,int z,bool loudest){sound(slot,false,x,z);s.audio->playAt(slot|(loudest?ExplorerAudio::Loudest:0),float(x),float(z));};
+  slots[1-selected].pickups.sound=pickupSound;
   s.enemies->sound=[this](unsigned slot,unsigned entity){auto m=s.mem();int x=s.player.position[0],z=s.player.position[2];if(entity>=0x300000&&entity<0x300000+128*208){x=m.s(entity);z=m.s(entity+4);}sound(slot,false,x,z);s.audio->playAt(slot,float(x),float(z));};
-  s.enemies->explosion=[this](int x,int y,int z){s.objects.effects.push_back({x,y,z,0,true});sound(41,false,x,z);s.audio->playAt(41,float(x),float(z));};
+  s.enemies->explosion=[this](int x,int y,int z){s.objects.effects.push_back({x,y,z,0,true});sound(41,false,x,z);s.audio->playAt(41,float(x),float(z));};   // 41 plays on the loud curve (0x80024890)
   s.enemies->coopEmitted=[this](unsigned p){owners[p]=selected;};
   s.enemies->coopTarget=[this](unsigned e){
    capture();for(unsigned id=0;id<2;++id)if(slots[id].attachment.entity==e){activate(id);return;}
@@ -183,7 +186,6 @@ class ExplorerCoopRuntime {
    if(s.coopMarines[0].health)playerStep(0,local,worldPlayer==0,false);if(phase==Phase::Playing&&s.coopMarines[1].health)playerStep(1,guest,worldPlayer==1,false);
    if(!running)return;for(unsigned id=0;id<2;++id){activate(id);auto m=s.mem();if(m.w(0xa0b30))m.w(0xa0b30,m.w(0xa0b30)-1);capture();}
    if(phase==Phase::Playing){capture();s.enemies->tick(s.player.position,s.player.health);capture();}
-   capture();for(unsigned id=0;id<2;++id){activate(id);s.enemies->corpseContact(s.player.position,s.player.health);capture();}
    std::vector<trilogy::coop::Recovery::Threat> threats;auto m=s.mem();for(auto e:s.enemies->active())if(m.s(e+0x58)>0&&m.b(e+0x74)!=10)threats.push_back({{short(m.s(e)),short(m.s(e+2)),short(m.s(e+4))},true});
    for(unsigned id=0;id<2;++id)if(old[id].health&&!s.coopMarines[id].health)s.coopScore.award(id,trilogy::coop::TeamScore::Event::Death);
    auto action=s.coopRecovery.tick(s.coopMarines,threats);using Action=trilogy::coop::Recovery::Action;

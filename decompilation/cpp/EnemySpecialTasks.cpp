@@ -106,6 +106,7 @@ void updateQueenTask(PlayerControlMemory m,unsigned task,const PlayerControlServ
         if(m.b(e+0x72)!=255){auto action=m.b(e+0x72);m.b(e+0x72,255);t.call(0x406ec,action);}
         auto cell=m.d(e+0x78);
         if(m.b(cell+10)==6&&int(m.b(cell+13))-int(m.b(cell+11))<4){t.release();return;}
+        // (0x12ed4: the difficulty - no acid square on Acid Reign, as the PlayStation's 0x80030ad4)
         if(m.b(cell+10)<45){t.stop();if((t.call(0x12ed4,e)&65535)&&!m.b(cell+10))m.b(cell+10,12);}
         break;}
     }
@@ -128,7 +129,7 @@ void updateColonistTask(PlayerControlMemory m,unsigned task,const PlayerControlS
             if(m.b(e+0x73)<2&&relative==4){t.animate(0x1a);m.b(e+0x6f,3);timer=(nextGameRandom(m)&0x7f)+0x28;}
             else{
                 if(m.b(e+0x73)>2)break;
-                if(relative==4)t.animate(0x18);
+                if(relative==4)t.animate(0x18);else t.call(0x40604,0x6e,e);   // 0x80030cb4: from any other side it calls out (sound 0x6e)
                 m.b(e+0x6f,2);timer=(nextGameRandom(m)&0x7f)+0x78;
             }
             m.w(e+0x52,timer);
@@ -136,7 +137,8 @@ void updateColonistTask(PlayerControlMemory m,unsigned task,const PlayerControlS
         break;
     case 2:case 3:
         if(!(m.b(e+0xb6)&2)&&relative==4)break;
-        if(m.b(e+0x6f)==2){t.animate(relative+8);m.b(e+0x6f,0);break;}
+        // 0x80030cfc / 0x80030d30: if the player leaves that side before the animation ends it settles back; only a finished one bursts.
+        if(m.b(e+0x6f)==2||!(m.b(e+0xb6)&2)){t.animate(relative+8);m.b(e+0x6f,0);break;}
         m.b(e+0x6f,4);
         {   // 0x3500c: the host bursts and its linked chestburster leaps out.
             auto record=m.w(e+0x5e);m.w(e+0x5e,0xff);

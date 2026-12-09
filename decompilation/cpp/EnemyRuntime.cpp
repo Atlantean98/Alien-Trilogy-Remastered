@@ -1,3 +1,4 @@
+#include <vector>
 #include "EnemyRuntime.h"
 #include "ProjectileRuntime.h"
 #include <bit>
@@ -27,5 +28,15 @@ unsigned enemyReachedTarget(Mem m,unsigned e){int x=m.s(e+0x30),z=m.s(e+0x34);if
 void updateEnemyFacing(Mem m,unsigned e,const PlayerControlService& f){auto facing=(m.b(e+0x6d)-static_cast<unsigned>((m.s(e+0x54)+2304)>>9))&7u;if(m.b(e+0x6e)==facing)return;m.b(e+0x6e,facing);auto kind=m.b(e+0x74);if(kind==1)return;if((kind>=2&&kind<=9)||kind==11||kind==12||kind==14)m.b(e+0xb6,(m.b(e+0xb6)&0xdf)|(facing>=5?32:0));f(m,0x2ee40,e,facing,0);}
 unsigned enemyWithinViewCone(Mem m,unsigned e){if(!visible(m,e))return 0;auto difference=word((m.w(e+0x42)-m.w(e+0x54))*16u)>>4;if(difference<0)difference=-difference;return difference<=m.s(e+0x40);}
 unsigned enemyDetectsPlayer(Mem m,unsigned e){if(!m.d(m.d(e+0x78))||visible(m,e)){auto distance=m.d(e+0x60);if(distance<static_cast<unsigned>(m.s(e+0x50)>>1))return 0xffffffff;if(distance<static_cast<unsigned>(m.s(e+0x50))&&m.w(0xa0adc))return 0xffffffff;}return 0;}
-PlayerControlService withEnemyRuntime(const PlayerControlService& f){return [f](Mem& m,unsigned routine,unsigned a,unsigned b,unsigned c){switch(routine){case 0x2dfc8:return PlayerControlResult{spawnEnemyFromRecord(m,a,f),0};case 0x2ddc8:resetEnemyPool(m);break;case 0x2ed40:populateLevelEnemies(m,a,b,withEnemyRuntime(f));break;case 0x2ee20:initializeLevelEnemies(m,withEnemyRuntime(f));break;case 0x2debc:return PlayerControlResult{enemySpawnHealth(m,a),0};case 0x328d8:turnEnemyTowardYaw(m,a,b);break;case 0x32d68:setEnemyPathTarget(m,a);break;case 0x31cbc:return PlayerControlResult{enemyReachedTarget(m,a),0};case 0x30ecc:updateEnemyFacing(m,a,f);break;case 0x33430:return PlayerControlResult{enemyWithinViewCone(m,a),0};case 0x33484:return PlayerControlResult{enemyDetectsPlayer(m,a),0};default:return f(m,routine,a,b,c);}return PlayerControlResult{};};}
+// 0x800214dc / 0x8002152c (the DOS build's 0x27b40 / 0x27b6c): when the player reaches a new node of the map's path
+// graph, every node's value is cleared and filled outward from it - 255 there, one less per step (a breadth-first
+// flood through each node's neighbours, +4..+7, 255 ending the list). Enemies follow the values toward the player.
+void clearPathNodes(Mem m){const unsigned nodes=m.d(0xa0c50),count=m.w(0xa0c18);for(unsigned i=0;i<count;++i)m.b(nodes+i*8+2,0);}
+void floodPathNodes(Mem m,unsigned index){
+    const unsigned nodes=m.d(0xa0c50),count=m.w(0xa0c18);if(!nodes||index>=count)return;
+    std::vector<unsigned> queue{index};m.b(nodes+index*8+2,255);
+    for(size_t head=0;head<queue.size();++head){const unsigned node=nodes+queue[head]*8,value=m.b(node+2);
+        for(unsigned i=4;i<8;++i){const unsigned n=m.b(node+i);if(n==255||n>=count)break;const unsigned next=nodes+n*8;if(m.b(next+2))continue;m.b(next+2,(value+255)&255);queue.push_back(n);}}
+}
+PlayerControlService withEnemyRuntime(const PlayerControlService& f){return [f](Mem& m,unsigned routine,unsigned a,unsigned b,unsigned c){switch(routine){case 0x27b40:clearPathNodes(m);return PlayerControlResult{};case 0x27b6c:clearPathNodes(m);floodPathNodes(m,b);return PlayerControlResult{};case 0x2dfc8:return PlayerControlResult{spawnEnemyFromRecord(m,a,f),0};case 0x2ddc8:resetEnemyPool(m);break;case 0x2ed40:populateLevelEnemies(m,a,b,withEnemyRuntime(f));break;case 0x2ee20:initializeLevelEnemies(m,withEnemyRuntime(f));break;case 0x2debc:return PlayerControlResult{enemySpawnHealth(m,a),0};case 0x328d8:turnEnemyTowardYaw(m,a,b);break;case 0x32d68:setEnemyPathTarget(m,a);break;case 0x31cbc:return PlayerControlResult{enemyReachedTarget(m,a),0};case 0x30ecc:updateEnemyFacing(m,a,f);break;case 0x33430:return PlayerControlResult{enemyWithinViewCone(m,a),0};case 0x33484:return PlayerControlResult{enemyDetectsPlayer(m,a),0};default:return f(m,routine,a,b,c);}return PlayerControlResult{};};}
 }

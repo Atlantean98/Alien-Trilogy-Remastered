@@ -1,4 +1,5 @@
 #pragma once
+#include <span>
 #include "ExplorerSurvivalState.h"
 #include "ExplorerAchievements.h"
 #define NOMINMAX
@@ -51,6 +52,8 @@ public:
  int soundEvent=-1;bool hover(int x,int y,int width,int height);
  Command key(unsigned key);Command click(int x,int y,int width,int height,bool dragging=false);
  // Rows whose value Left/Right steps through (drawn with an arrow either side; clicking an arrow steps it).
+ int settingId()const;   // the Display, Graphics or Modern Enhancements setting on the selected row (-1: Back, or another page)
+ std::span<const unsigned> settingIds()const;   // that page's settings, in row order
  bool adjustable(unsigned row)const;int arrowAt(int x,int y,int width,int height,unsigned row)const;
  void draw(HDC,int width,int height);
  // The automap can be turned by dragging it (mapGrab on the button going down, mapDrag while it moves, mapDragging false
@@ -62,7 +65,7 @@ public:
  std::wstring slot(unsigned)const;
  std::vector<std::wstring> labels()const{return rows();}
  bool performanceDisplay=false;unsigned crosshair=2;   // ExplorerCrosshair::Style: 0 off, 1 static, 2 reactive
- bool damageFlash=false;unsigned brightness=5;
+ bool damageFlash=false;bool reloadKeepsRounds=false;bool bulletRangeMatchesDraw=false;unsigned brightness=5;unsigned hudBrightness=100;   // HUD brightness, 10..100 % (issue 49): the status panel and tracker drawn see-through
  int contrast=0,gamma=0,highlights=0,midtones=0,shadows=0;   // Graphics > Brightness's page, -10..10 each (ExplorerColorGrade.h)
  bool pictureOpen()const{return open&&page=="picture";}   // the Brightness page: the game shows live behind its panel   // 1-9, 5 = the original
  // The world's brightness curve for a level, as the exponent of a gamma curve (out = in^e, 0..1): 5 is the original
@@ -77,7 +80,7 @@ public:
  bool controllerEnabled=true,controllerInvert=false,vsync=false;unsigned controllerSensitivity=3,controllerDeadzone=18,frameLimit=60;
  enum DisplayMode : unsigned {Windowed, Borderless, Fullscreen};
  unsigned displayMode=Windowed;
- bool difficultyLocked=false;bool open=false,hasGame=false,invert=false,sway=false;unsigned difficulty=1,sensitivity=30,sfx=100,music=100,resolution=0,renderQuality=0,renderer=0,fov=70,aspect=0;
+ bool difficultyLocked=false;bool open=false,hasGame=false,invert=false,sway=false,headBob=false;unsigned difficulty=1,sensitivity=30,sfx=100,music=100,resolution=0,renderQuality=0,renderer=0,fov=70,aspect=0;
  // Slot 8 (Restart) is kept so older settings files still line up, but it is no longer shown or used: the mission is
  // restarted from the pause menu only. Controls rows skip it (bindingAt).
  static constexpr unsigned HiddenBinding=8;unsigned bindingRows()const{return unsigned(bindings.size())-1;}unsigned bindingAt(unsigned row)const{return row<HiddenBinding?row:row+1;}
@@ -104,7 +107,7 @@ public:
  unsigned drawDistance=0;   // Graphics: 0 original, 1 far, 2 farther, 3 farthest (the fade 1, 1.5, 2, 3 times as far)
  static double drawDistanceScale(unsigned level){constexpr double scales[]={1,1.5,2,3};return scales[std::min(level,3u)];}
  bool alwaysRun=false;   // Controls page: run without holding Sprint, which then walks   // Difficulty page: Enemy flinching (see trilogy::original::reducedEnemyPain)
- void deleteReplay(bool all);bool originalWeaponSwitch=false,levelFades=true;
+ void deleteReplay(bool all);bool originalWeaponSwitch=true,levelFades=true;
  std::array<unsigned,3> resultPercent{};ULONGLONG resultsStarted{};bool resultsRevealed=false,assessmentPassed=true;unsigned assessmentRequired=0;
  std::wstring controllerName=L"No controller connected";
  // The mission's parts for the Mission page and the pause panel: its title, briefing and objective counts

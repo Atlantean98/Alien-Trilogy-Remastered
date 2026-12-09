@@ -63,6 +63,12 @@ Options
 Adjust graphics, display, audio, and controls.
 = Графика, экран, звук и управление.
 
+Play Game
+= Играть
+
+Start, load or continue the campaign, Survival, Extermination or online co-op.
+= Начать, загрузить или продолжить кампанию, «Выживание», «Истребление» или сетевую кооперативную игру.
+
 Enter Password
 = Ввести пароль
 
@@ -693,8 +699,11 @@ Volume
 Difficulty (Locked)
 = Сложность (заблокирована)
 
-Camera Sway: On
-= Покачивание камеры: вкл
+Camera Sway: Sway and bob
+= Покачивание камеры: крен и тряска
+
+Camera Sway: Bob only
+= Покачивание камеры: только тряска
 
 Camera Sway: Off
 = Покачивание камеры: выкл
@@ -711,11 +720,20 @@ Set keyboard, mouse, and controller inputs.
 Choose the default difficulty for a new campaign.
 = Сложность новой кампании.
 
-Toggle camera and weapon movement while walking or running.
-= Покачивание камеры и оружия при ходьбе и беге.
+Sway and bob tilts the camera from side to side with each step, as the original does. Bob only keeps the up and down bob. Off holds the camera still.
+= Крен и тряска наклоняют камеру из стороны в сторону с каждым шагом, как в оригинале. Только тряска оставляет движение вверх-вниз. Выкл. держит камеру неподвижной.
 
-Set the display mode, rendering quality, and frame rate.
-= Режим экрана, качество изображения и частота кадров.
+Set the display mode, resolution, monitor, frame rate and brightness.
+= Режим экрана, разрешение, монитор, частота кадров и яркость.
+
+Set rendering, the graphics API, antialiasing and texture filtering.
+= Рендеринг, графический API, сглаживание и фильтрация текстур.
+
+Modern Enhancements
+= Современные улучшения
+
+Optional modern changes: field of view, crosshair, weapon switching, HD textures and more.
+= Необязательные современные изменения: поле зрения, прицел, смена оружия, HD-текстуры и другое.
 
 Read the credits for Alien Trilogy: Remastered and the original game.
 = Авторы Alien Trilogy: Remastered и оригинальной игры.
@@ -2388,6 +2406,24 @@ Level fades: Off
 Level fades
 = Затемнения уровня
 
+Bullet range: Original
+= Дальность стрельбы: как в оригинале
+
+Bullet range: Match draw distance
+= Дальность стрельбы: по дальности прорисовки
+
+Original: your shots stop hitting at the original fade distance. Match draw distance: they reach as far as you can see. Off in online co-op.
+= Как в оригинале: выстрелы перестают попадать на исходной дистанции затемнения. По дальности прорисовки: они достают так далеко, как вы видите. В сетевом кооперативе отключено.
+
+Reload: Original
+= Перезарядка: как в оригинале
+
+Reload: Keep rounds
+= Перезарядка: сохранять патроны
+
+Original: reloading early throws away the rounds left in the clip. Keep rounds: they stay, and the clip is topped up.
+= Как в оригинале: ранняя перезарядка выбрасывает оставшиеся в магазине патроны. Сохранять патроны: они остаются, а магазин дозаряжается.
+
 Original lowers the gun out of view and raises the next one, as the original. Fast swaps at once.
 = «Как в оригинале» — оружие опускается из виду, затем поднимается следующее. «Быстрая» — сразу.
 
@@ -2415,6 +2451,9 @@ Midtones
 Shadows
 = Тени
 
+HUD brightness
+= Яркость HUD
+
 OK
 = OK
 
@@ -2433,8 +2472,11 @@ Brighten or dim the middle shades. 0 is the original.
 Lift or deepen the darkest parts. 0 is the original.
 = Поднимает или углубляет самые тёмные участки. 0 — как в оригинале.
 
-Keep these settings and return to Graphics.
-= Сохранить настройки и вернуться в «Графику».
+Dim the health, ammunition and tracker displays, for dark rooms and OLED screens. 100% is the original.
+= Приглушает индикаторы здоровья, боеприпасов и трекера — для тёмных комнат и OLED-экранов. 100% — как в оригинале.
+
+Keep these settings and return to Display.
+= Сохранить настройки и вернуться в «Экран».
 
 Brightness, contrast, gamma, highlights, midtones and shadows, with the game shown live as you change them.
 = Яркость, контраст, гамма, света, полутона и тени — игра видна вживую, пока вы их меняете.

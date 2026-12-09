@@ -29,7 +29,7 @@ void applyPlayerDamage(Mem m,std::uint16_t amount,std::uint16_t type,const Servi
             if(m.w(0xa0aba)) {
                 m.w(0xa0aba,m.w(0xa0aba)-amount);if(m.s(0xa0aba)<=0)m.w(0xa0aba,0);
             }else {
-                m.w(0xa0ab8,m.w(0xa0ab8)-amount);playPlayerDamageVoice(m,f);markPlayerHurt(m);sound=3;
+                m.w(0xa0ab8,m.w(0xa0ab8)-amount);markPlayerHurt(m);sound=3;   // the PlayStation (0x8003b1ec) has no damage voice: the DOS one (0x3df58) only drew random numbers here, as its speech is silent
                 if(m.s(0xa0ab8)<=0){m.b(0xa0c90,m.b(0xa0c90)|32);m.w(0xa0ab8,0);markPlayerDead(m);}
             }
         }

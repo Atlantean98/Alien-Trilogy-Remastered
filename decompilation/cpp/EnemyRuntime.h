@@ -8,6 +8,8 @@ void populateLevelEnemies(PlayerControlMemory,unsigned,std::uint16_t,const Playe
 void initializeLevelEnemies(PlayerControlMemory,const PlayerControlService&); // 0x2ee20
 void turnEnemyTowardYaw(PlayerControlMemory,unsigned,std::uint16_t); // 0x328d8
 void setEnemyPathTarget(PlayerControlMemory,unsigned); // 0x32d68
+void clearPathNodes(PlayerControlMemory);              // 0x27b40 (PlayStation 0x800214dc)
+void floodPathNodes(PlayerControlMemory,unsigned index); // 0x27b6c (PlayStation 0x8002152c)
 unsigned enemyReachedTarget(PlayerControlMemory,unsigned); // 0x31cbc
 void updateEnemyFacing(PlayerControlMemory,unsigned,const PlayerControlService&); // 0x30ecc
 unsigned enemyWithinViewCone(PlayerControlMemory,unsigned); // 0x33430

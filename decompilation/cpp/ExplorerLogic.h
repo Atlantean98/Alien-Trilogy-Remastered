@@ -22,6 +22,7 @@ public:
     bool reusePoweredPanel(trilogy::original::PlayerControlMemory,ExplorerDoors&,unsigned index);
     bool panelOn(trilogy::original::PlayerControlMemory,unsigned index) const;
     std::function<void(unsigned)> sound;
+    std::function<void(unsigned slot,int x,int z,bool loudest)> liftSound;   // a lift's sound where it stands (else sound)
     std::function<bool()> exit;
     std::function<void(unsigned,unsigned)> spawnEnemy;
     std::function<void(unsigned,unsigned)> lightChange,textureChange,triggerPickup;
@@ -32,11 +33,14 @@ public:
     // so its light would never show the press): the renderer takes them and clears the list.
     std::vector<unsigned> pressed;
 private:
+    // 0x8003ee6c starts a lift the player rode onto on the loudest curve (3); a timed return (0x8003ebe0) and arriving use the
+    // ordinary one.
+    void liftNoise(unsigned slot,const ExplorerLift& lift,bool loudest){if(liftSound)liftSound(slot,lift.x,lift.z,loudest);else if(sound)sound(slot);}
     bool rearmGoopPanels=false;
     unsigned actions{},commands{},actionCount{},commandCount{},lastAction{};
     std::vector<unsigned> enabled;std::vector<bool> powered,counted;std::vector<unsigned> armed;
     bool runCommands(trilogy::original::PlayerControlMemory,ExplorerDoors&,unsigned,bool,bool);bool reusingPowered=false;
     bool has(trilogy::original::PlayerControlMemory,unsigned action,unsigned opcode,unsigned target)const;
     bool lineOfSight(trilogy::original::PlayerControlMemory,int,int,int,int)const;
-    void open(ExplorerDoors&,unsigned);
+    void open(trilogy::original::PlayerControlMemory,ExplorerDoors&,unsigned);
 };

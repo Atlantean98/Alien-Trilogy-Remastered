@@ -63,6 +63,12 @@ Options
 Adjust graphics, display, audio, and controls.
 = Grafica, schermo, audio e controlli.
 
+Play Game
+= Gioca
+
+Start, load or continue the campaign, Survival, Extermination or online co-op.
+= Inizia, carica o continua la campagna, Survival, Extermination o la cooperativa online.
+
 Enter Password
 = Password
 
@@ -699,8 +705,11 @@ Volume
 Difficulty (Locked)
 = Difficoltà (bloccata)
 
-Camera Sway: On
-= Oscillazione visuale: sì
+Camera Sway: Sway and bob
+= Oscillazione visuale: rollio e ondeggio
+
+Camera Sway: Bob only
+= Oscillazione visuale: solo ondeggio
 
 Camera Sway: Off
 = Oscillazione visuale: no
@@ -717,11 +726,20 @@ Set keyboard, mouse, and controller inputs.
 Choose the default difficulty for a new campaign.
 = Difficoltà di una nuova campagna.
 
-Toggle camera and weapon movement while walking or running.
-= Movimento della visuale e dell'arma camminando o correndo.
+Sway and bob tilts the camera from side to side with each step, as the original does. Bob only keeps the up and down bob. Off holds the camera still.
+= Rollio e ondeggio inclina la visuale da un lato all'altro a ogni passo, come l'originale. Solo ondeggio mantiene il movimento su e giù. No tiene la visuale ferma.
 
-Set the display mode, rendering quality, and frame rate.
-= Modalità schermo, qualità e fotogrammi al secondo.
+Set the display mode, resolution, monitor, frame rate and brightness.
+= Modalità schermo, risoluzione, monitor, fotogrammi al secondo e luminosità.
+
+Set rendering, the graphics API, antialiasing and texture filtering.
+= Rendering, API grafica, antialiasing e filtro texture.
+
+Modern Enhancements
+= Miglioramenti moderni
+
+Optional modern changes: field of view, crosshair, weapon switching, HD textures and more.
+= Modifiche moderne facoltative: campo visivo, mirino, cambio arma, texture HD e altro.
 
 Read the credits for Alien Trilogy: Remastered and the original game.
 = Riconoscimenti di Alien Trilogy: Remastered e del gioco originale.
@@ -1347,6 +1365,24 @@ Level fades: Off
 Level fades
 = Dissolvenze livello
 
+Bullet range: Original
+= Gittata colpi: Originale
+
+Bullet range: Match draw distance
+= Gittata colpi: Come distanza visiva
+
+Original: your shots stop hitting at the original fade distance. Match draw distance: they reach as far as you can see. Off in online co-op.
+= Originale: i tuoi colpi smettono di colpire alla distanza di dissolvenza originale. Come distanza visiva: arrivano fin dove puoi vedere. Disattivato nella cooperativa online.
+
+Reload: Original
+= Ricarica: Originale
+
+Reload: Keep rounds
+= Ricarica: Tieni i colpi
+
+Original: reloading early throws away the rounds left in the clip. Keep rounds: they stay, and the clip is topped up.
+= Originale: ricaricare in anticipo butta i colpi rimasti nel caricatore. Tieni i colpi: restano e il caricatore viene riempito.
+
 Original lowers the gun out of view and raises the next one, as the original. Fast swaps at once.
 = «Originale» abbassa l'arma fuori vista e alza la successiva, come l'originale. «Rapido» cambia all'istante.
 
@@ -1374,6 +1410,9 @@ Midtones
 Shadows
 = Ombre
 
+HUD brightness
+= Luminosità HUD
+
 OK
 = OK
 
@@ -1392,8 +1431,11 @@ Brighten or dim the middle shades. 0 is the original.
 Lift or deepen the darkest parts. 0 is the original.
 = Schiarisce o scurisce le parti più scure. 0 è l'originale.
 
-Keep these settings and return to Graphics.
-= Mantieni queste impostazioni e torna a Grafica.
+Dim the health, ammunition and tracker displays, for dark rooms and OLED screens. 100% is the original.
+= Attenua salute, munizioni e rilevatore, per le stanze buie e gli schermi OLED. 100% è l'originale.
+
+Keep these settings and return to Display.
+= Mantieni queste impostazioni e torna a Schermo.
 
 Brightness, contrast, gamma, highlights, midtones and shadows, with the game shown live as you change them.
 = Luminosità, contrasto, gamma, luci, mezzitoni e ombre, con il gioco visibile dal vivo mentre li cambi.

@@ -22,22 +22,62 @@ void ExplorerTextures::load(const std::filesystem::path& path,int transparentInd
 
 }
 unsigned ExplorerTextures::pixel(unsigned page,int x,int y)const{auto it=pages.find(page);if(it==pages.end())return 0xffff00ff;return it->second[(std::clamp(y,0,255))*256+std::clamp(x,0,255)];}
+namespace {constexpr unsigned DoorRuntime=0x330000;}   // ExplorerLogic's copy of the original's 32-byte door records (+24 flags, +26 lock, +27 counter)
 void ExplorerDoors::load(trilogy::original::PlayerControlMemory m,int travel){
     entries.clear();opened=closed=0;auto records=m.d(0xa0c5c);unsigned width=m.w(0xa0c30),height=m.w(0xa0c32);
     for(unsigned i=0;i<m.w(0xa0c20);++i){auto p=records+i*8;unsigned x=m.b(p),z=m.b(p+1);if(x>=width||z>=height)throw std::runtime_error("Door outside map grid");
         auto cell=m.d(0xa0c40)+(z*width+x)*16;int floor=m.b(p+5)*32;bool alongZ=m.b(p+6)&2;
         ExplorerDoor d{p,cell,m.b(p+6),m.b(p+4),unsigned(m.b(p+3))*4,m.b(cell+10),int(x*512+256+(alongZ?0:256))-m.w(0xa0c34),int(z*512+256+(alongZ?256:0))-m.w(0xa0c36),floor,floor+travel};
-        d.target=(m.b(p+2)&64)!=0;d.amount=d.previous=d.target?1.f:0.f;d.remaining=std::max(90u,d.hold);
-        for(int offset=-1;offset<=2;++offset){int cx=int(x)+(alongZ?0:offset),cz=int(z)+(alongZ?offset:0);if(cx<0||cz<0||cx>=int(width)||cz>=int(height))continue;auto c=m.d(0xa0c40)+(cz*width+cx)*16;d.cells.push_back(c);m.b(c+10,d.target?0:20);m.b(c+11,floor/32);m.b(c+13,(d.target?d.ceiling:d.floor)/32);m.b(c+7,(m.b(c+7)&127)|(d.target?0:128));}
+        d.gx=x;d.gz=z;d.steps=unsigned(std::max(2,travel/32));
+        // 0x80022e00: a door flagged 64 starts open, its ceiling the whole travel above the floor, in the open-and-waiting task.
+        d.target=(m.b(p+2)&64)!=0;if(d.target){d.state=ExplorerDoor::Waiting;d.step=d.raised=d.steps;}
+        d.amount=d.previous=std::min(1.f,float(d.raised*32)/float(travel));
+        for(int offset=-1;offset<=2;++offset){int cx=int(x)+(alongZ?0:offset),cz=int(z)+(alongZ?offset:0);if(cx<0||cz<0||cx>=int(width)||cz>=int(height))continue;auto c=m.d(0xa0c40)+(cz*width+cx)*16;d.cells.push_back(c);m.b(c+11,floor/32);m.b(c+13,(d.target?d.ceiling:d.floor)/32);m.b(c+7,(m.b(c+7)&127)|(d.target?0:128));}
         entries.push_back(std::move(d));
     }
 }
+void ExplorerDoors::open(trilogy::original::PlayerControlMemory m,unsigned i){
+    auto& d=entries.at(i);const auto p=DoorRuntime+i*32;if(d.state!=ExplorerDoor::Closed||m.b(p+27)<m.b(p+26))return;
+    // 0x80022920: 0x200 of noise, the start sound, flag 8 (moving), and the opening task.
+    m.w(0xa0adc,0x200);m.b(p+24,m.b(p+24)|8);d.state=ExplorerDoor::Opening;d.target=true;++opened;if(sound)sound(0x2a,d);
+}
 void ExplorerDoors::tick(trilogy::original::PlayerControlMemory m,int x,int z,const std::function<bool(const ExplorerDoor&)>& extra){
-    for(auto& d:entries){d.previous=d.amount;bool within=(d.rotation&2)?std::abs(x-d.x)<400&&std::abs(z-d.z)<1150:std::abs(z-d.z)<400&&std::abs(x-d.x)<1150;if(extra&&extra(d))within=true;
-        if(d.target){d.amount=std::min(1.f,d.amount+.075f);if(d.amount>=1&&d.hold){if(d.remaining)--d.remaining;else if(!within){d.target=false;++closed;}}}
-        else if(!(within&&d.amount>0))d.amount=std::max(0.f,d.amount-.075f);
-        bool pass=d.amount>.85f;
-        for(auto cell:d.cells){m.b(cell+10,pass?0:20);m.b(cell+7,(m.b(cell+7)&127)|(pass?0:128));m.b(cell+11,d.floor/32);m.b(cell+13,pass?d.ceiling/32:d.floor/32);}
+    const unsigned width=m.w(0xa0c30),height=m.w(0xa0c32);
+    for(unsigned i=0;i<entries.size();++i){auto& d=entries[i];d.previous=d.amount;const auto p=DoorRuntime+i*32;const bool alongZ=d.rotation&2;
+        // 0x800223a0: the doorway is blocked while anyone stands in its middle two cells or the cells either side of them.
+        auto blocked=[&]{for(int offset=0;offset<=1;++offset)for(int side=-1;side<=1;++side){int cx=int(d.gx)+(alongZ?side:offset),cz=int(d.gz)+(alongZ?offset:side);if(cx<0||cz<0||cx>=int(width)||cz>=int(height))continue;if(m.b(m.d(0xa0c40)+(cz*width+cx)*16+12))return true;}return false;};
+        if(d.scripted){   // Survival: open while wanted, then after remaining, closing once the player is past 1024 across its line
+            if(d.target){if(d.state==ExplorerDoor::Closed||d.state==ExplorerDoor::Closing){d.state=ExplorerDoor::Opening;if(sound)sound(0x2a,d);}
+                else if(d.state==ExplorerDoor::Waiting){if(d.remaining)--d.remaining;else if(std::abs(alongZ?x-d.x:z-d.z)>1024&&!(extra&&extra(d)))d.target=false;}}
+            if(!d.target&&(d.state==ExplorerDoor::Waiting||d.state==ExplorerDoor::Holding)){d.state=ExplorerDoor::Closing;if(sound)sound(0x2a,d);}
+            if(d.state==ExplorerDoor::Opening){if(d.raised+1<d.steps){++d.raised;d.step=d.raised;}else{d.raised=d.steps-1;d.step=d.steps;d.state=ExplorerDoor::Waiting;if(sound)sound(0x2b,d);}}
+            else if(d.state==ExplorerDoor::Closing){if(d.step)--d.step;if(blocked()){d.state=ExplorerDoor::Opening;d.target=true;}else if(!d.step){d.state=ExplorerDoor::Closed;d.raised=0;++closed;if(sound)sound(0x2b,d);}else if(d.raised)--d.raised;}
+        }else{
+        const bool full=m.b(p+27)>=m.b(p+26);
+        switch(d.state){
+        case ExplorerDoor::Closed:if(full)open(m,i);break;
+        case ExplorerDoor::Opening:   // 0x80022b18: one 32 step a tick; the last step of the travel only finishes the move
+            if(++d.step<d.steps){++d.raised;break;}
+            d.step=d.steps;m.b(p+24,(m.b(p+24)&0xf7)|1);if(sound)sound(0x2b,d);d.remaining=d.hold;
+            if(!d.hold||(m.b(p+24)&64)){m.b(p+27,0);d.state=ExplorerDoor::Waiting;}else d.state=ExplorerDoor::Holding;break;
+        case ExplorerDoor::Holding:   // 0x800227bc
+            if(d.remaining)--d.remaining;if(!d.remaining){if(m.b(p+24)&1)d.state=ExplorerDoor::Waiting;else{d.state=ExplorerDoor::Closed;d.target=false;}}break;
+        case ExplorerDoor::Waiting:{   // 0x80022838: closes once its counter is full, the player is past 1024 across its line, and the way is clear
+            const int across=std::abs(alongZ?x-d.x:z-d.z);
+            if(full&&across>1024&&!(extra&&extra(d))&&!blocked()){m.b(p+24,m.b(p+24)|16);d.state=ExplorerDoor::Closing;d.target=false;if(sound)sound(0x2a,d);}break;}
+        case ExplorerDoor::Closing:   // 0x800229b0: someone in the way sends it back up; at the bottom its counter resets
+            if(d.step)--d.step;
+            if(blocked()){m.b(p+24,(m.b(p+24)&0xef)|8);d.state=ExplorerDoor::Opening;d.target=true;if(sound)sound(0x2a,d);break;}
+            if(!d.step){m.b(p+24,m.b(p+24)&0xee);d.remaining=d.hold;++closed;if(sound)sound(0x2b,d);if(!d.hold||!(m.b(p+24)&64)){m.b(p+27,0);d.state=ExplorerDoor::Closed;}else d.state=ExplorerDoor::Holding;break;}
+            if(d.raised)--d.raised;break;
+        }
+        }
+        const int travel=d.ceiling-d.floor;d.amount=std::min(1.f,float(d.raised*32)/float(std::max(1,travel)));
+        const bool pass=d.amount>.85f;
+        // The PlayStation's door code (0x80022300-0x80023000) writes only the ceiling and flag bytes: a door square keeps its map type
+        // (6) open or shut, and a shut door blocks by its lowered ceiling and flag 0x80. Rewriting it as a wall (20) made explosives
+        // that hit a shut door blast like at a wall instead of bursting harmlessly (DuckStation, 1.2, 2026-12-07).
+        for(auto cell:d.cells){m.b(cell+7,(m.b(cell+7)&127)|(pass?0:128));m.b(cell+11,d.floor/32);m.b(cell+13,std::min(d.ceiling,d.floor+int(d.raised)*32)/32);}
     }
 }
 
@@ -61,11 +101,11 @@ std::string explorerPs1SfxBank(const std::filesystem::path& root,const std::stri
 
 // Save states: each door's own progress (its cells are fixed by the map).
 void ExplorerDoors::saveState(trilogy::coop::Writer& w)const{
- w.pod(unsigned(entries.size()));for(const auto& d:entries){w.pod(d.lock);w.pod(d.hold);w.pod(d.baseAttribute);w.pod(d.floor);w.pod(d.ceiling);w.pod(d.amount);w.pod(d.previous);w.pod(d.remaining);w.pod(d.target);}
+ w.pod(unsigned(entries.size()));for(const auto& d:entries){w.pod(d.lock);w.pod(d.hold);w.pod(d.baseAttribute);w.pod(d.floor);w.pod(d.ceiling);w.pod(d.amount);w.pod(d.previous);w.pod(d.remaining);w.pod(d.target);w.pod(d.state);w.pod(d.step);w.pod(d.raised);w.pod(d.scripted);}
  w.pod(opened);w.pod(closed);
 }
 void ExplorerDoors::loadState(trilogy::coop::Reader& r){
  if(r.pod<unsigned>()!=entries.size())throw std::runtime_error("This save state is from a different map");
- for(auto& d:entries){d.lock=r.pod<unsigned>();d.hold=r.pod<unsigned>();d.baseAttribute=r.pod<unsigned>();d.floor=r.pod<int>();d.ceiling=r.pod<int>();d.amount=r.pod<float>();d.previous=r.pod<float>();d.remaining=r.pod<unsigned>();d.target=r.pod<bool>();}
+ for(auto& d:entries){d.lock=r.pod<unsigned>();d.hold=r.pod<unsigned>();d.baseAttribute=r.pod<unsigned>();d.floor=r.pod<int>();d.ceiling=r.pod<int>();d.amount=r.pod<float>();d.previous=r.pod<float>();d.remaining=r.pod<unsigned>();d.target=r.pod<bool>();d.state=r.pod<unsigned>();d.step=r.pod<unsigned>();d.raised=r.pod<unsigned>();d.scripted=r.pod<bool>();}
  opened=r.pod<unsigned>();closed=r.pod<unsigned>();
 }

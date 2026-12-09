@@ -63,6 +63,12 @@ Options
 Adjust graphics, display, audio, and controls.
 = Gráficos, pantalla, sonido y controles.
 
+Play Game
+= Jugar
+
+Start, load or continue the campaign, Survival, Extermination or online co-op.
+= Empieza, carga o continúa la campaña, Survival, Extermination o el cooperativo en línea.
+
 Enter Password
 = Contraseña
 
@@ -699,8 +705,11 @@ Volume
 Difficulty (Locked)
 = Dificultad (bloqueada)
 
-Camera Sway: On
-= Balanceo de cámara: sí
+Camera Sway: Sway and bob
+= Balanceo de cámara: balanceo y vaivén
+
+Camera Sway: Bob only
+= Balanceo de cámara: solo vaivén
 
 Camera Sway: Off
 = Balanceo de cámara: no
@@ -717,11 +726,20 @@ Set keyboard, mouse, and controller inputs.
 Choose the default difficulty for a new campaign.
 = Dificultad de una campaña nueva.
 
-Toggle camera and weapon movement while walking or running.
-= Movimiento de cámara y arma al andar o correr.
+Sway and bob tilts the camera from side to side with each step, as the original does. Bob only keeps the up and down bob. Off holds the camera still.
+= Balanceo y vaivén inclina la cámara de lado a lado con cada paso, como el original. Solo vaivén mantiene el movimiento de arriba abajo. No deja la cámara quieta.
 
-Set the display mode, rendering quality, and frame rate.
-= Modo de pantalla, calidad y fotogramas por segundo.
+Set the display mode, resolution, monitor, frame rate and brightness.
+= Modo de pantalla, resolución, monitor, fotogramas por segundo y brillo.
+
+Set rendering, the graphics API, antialiasing and texture filtering.
+= Renderizado, API gráfica, antialiasing y filtrado de texturas.
+
+Modern Enhancements
+= Mejoras modernas
+
+Optional modern changes: field of view, crosshair, weapon switching, HD textures and more.
+= Cambios modernos opcionales: campo de visión, punto de mira, cambio de arma, texturas HD y más.
 
 Read the credits for Alien Trilogy: Remastered and the original game.
 = Créditos de Alien Trilogy: Remastered y del juego original.
@@ -1347,6 +1365,24 @@ Level fades: Off
 Level fades
 = Fundidos de nivel
 
+Bullet range: Original
+= Alcance de disparo: Original
+
+Bullet range: Match draw distance
+= Alcance de disparo: Igual a la distancia de dibujado
+
+Original: your shots stop hitting at the original fade distance. Match draw distance: they reach as far as you can see. Off in online co-op.
+= Original: tus disparos dejan de impactar a la distancia de fundido original. Igual a la distancia de dibujado: llegan tan lejos como puedes ver. Desactivado en cooperativo en línea.
+
+Reload: Original
+= Recarga: Original
+
+Reload: Keep rounds
+= Recarga: Conservar balas
+
+Original: reloading early throws away the rounds left in the clip. Keep rounds: they stay, and the clip is topped up.
+= Original: recargar antes de tiempo tira las balas que quedan en el cargador. Conservar balas: se quedan y el cargador se completa.
+
 Original lowers the gun out of view and raises the next one, as the original. Fast swaps at once.
 = «Original» baja el arma fuera de la vista y sube la siguiente, como el original. «Rápido» cambia al instante.
 
@@ -1374,6 +1410,9 @@ Midtones
 Shadows
 = Sombras
 
+HUD brightness
+= Brillo del HUD
+
 OK
 = OK
 
@@ -1392,8 +1431,11 @@ Brighten or dim the middle shades. 0 is the original.
 Lift or deepen the darkest parts. 0 is the original.
 = Aclara u oscurece las partes más oscuras. 0 es el original.
 
-Keep these settings and return to Graphics.
-= Guarda estos ajustes y vuelve a Gráficos.
+Dim the health, ammunition and tracker displays, for dark rooms and OLED screens. 100% is the original.
+= Atenúa la salud, la munición y el rastreador, para habitaciones oscuras y pantallas OLED. 100 % es el original.
+
+Keep these settings and return to Display.
+= Guarda estos ajustes y vuelve a Pantalla.
 
 Brightness, contrast, gamma, highlights, midtones and shadows, with the game shown live as you change them.
 = Brillo, contraste, gamma, luces, medios tonos y sombras, con el juego visible en directo mientras los cambias.

@@ -63,6 +63,12 @@ Options
 Adjust graphics, display, audio, and controls.
 = Graphismes, affichage, son et commandes.
 
+Play Game
+= Jouer
+
+Start, load or continue the campaign, Survival, Extermination or online co-op.
+= Commencer, charger ou continuer la campagne, Survival, Extermination ou la coopération en ligne.
+
 Enter Password
 = Mot de passe
 
@@ -699,8 +705,11 @@ Volume
 Difficulty (Locked)
 = Difficulté (verrouillée)
 
-Camera Sway: On
-= Balancement : oui
+Camera Sway: Sway and bob
+= Balancement : roulis et oscillation
+
+Camera Sway: Bob only
+= Balancement : oscillation seule
 
 Camera Sway: Off
 = Balancement : non
@@ -717,11 +726,20 @@ Set keyboard, mouse, and controller inputs.
 Choose the default difficulty for a new campaign.
 = Difficulté d'une nouvelle campagne.
 
-Toggle camera and weapon movement while walking or running.
-= Mouvement de la caméra et de l'arme en marchant ou en courant.
+Sway and bob tilts the camera from side to side with each step, as the original does. Bob only keeps the up and down bob. Off holds the camera still.
+= Roulis et oscillation incline la caméra d'un côté à l'autre à chaque pas, comme l'original. Oscillation seule garde le mouvement de haut en bas. Non garde la caméra immobile.
 
-Set the display mode, rendering quality, and frame rate.
-= Mode d'affichage, qualité et fréquence d'images.
+Set the display mode, resolution, monitor, frame rate and brightness.
+= Mode d'affichage, résolution, écran, fréquence d'images et luminosité.
+
+Set rendering, the graphics API, antialiasing and texture filtering.
+= Rendu, API graphique, anticrénelage et filtrage des textures.
+
+Modern Enhancements
+= Améliorations modernes
+
+Optional modern changes: field of view, crosshair, weapon switching, HD textures and more.
+= Changements modernes facultatifs : champ de vision, réticule, changement d'arme, textures HD et plus.
 
 Read the credits for Alien Trilogy: Remastered and the original game.
 = Crédits d'Alien Trilogy: Remastered et du jeu original.
@@ -1347,6 +1365,24 @@ Level fades: Off
 Level fades
 = Fondus de niveau
 
+Bullet range: Original
+= Portée des tirs : Original
+
+Bullet range: Match draw distance
+= Portée des tirs : Selon la distance d'affichage
+
+Original: your shots stop hitting at the original fade distance. Match draw distance: they reach as far as you can see. Off in online co-op.
+= Original : vos tirs cessent de toucher à la distance de fondu d'origine. Selon la distance d'affichage : ils portent aussi loin que vous voyez. Désactivé en coop en ligne.
+
+Reload: Original
+= Recharger : Original
+
+Reload: Keep rounds
+= Recharger : Garder les balles
+
+Original: reloading early throws away the rounds left in the clip. Keep rounds: they stay, and the clip is topped up.
+= Original : recharger trop tôt jette les balles restantes du chargeur. Garder les balles : elles restent et le chargeur est complété.
+
 Original lowers the gun out of view and raises the next one, as the original. Fast swaps at once.
 = « Original » abaisse l'arme hors de vue et lève la suivante, comme l'original. « Rapide » change aussitôt.
 
@@ -1374,6 +1410,9 @@ Midtones
 Shadows
 = Ombres
 
+HUD brightness
+= Luminosité de l'ATH
+
 OK
 = OK
 
@@ -1392,8 +1431,11 @@ Brighten or dim the middle shades. 0 is the original.
 Lift or deepen the darkest parts. 0 is the original.
 = Éclaircit ou assombrit les parties les plus sombres. 0 correspond à l'original.
 
-Keep these settings and return to Graphics.
-= Garde ces réglages et revient à Graphismes.
+Dim the health, ammunition and tracker displays, for dark rooms and OLED screens. 100% is the original.
+= Atténue l'affichage de la santé, des munitions et du détecteur, pour les pièces sombres et les écrans OLED. 100 % correspond à l'original.
+
+Keep these settings and return to Display.
+= Garde ces réglages et revient à Affichage.
 
 Brightness, contrast, gamma, highlights, midtones and shadows, with the game shown live as you change them.
 = Luminosité, contraste, gamma, hautes lumières, tons moyens et ombres, avec le jeu affiché en direct pendant le réglage.

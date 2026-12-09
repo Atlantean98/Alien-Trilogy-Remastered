@@ -40,7 +40,7 @@ void beginEnemyAttack(Mem m,unsigned task,unsigned e,const Service& f){
         case 8:unfoldEnemy(m,e,9,f);break;case 9:unfoldEnemy(m,e,8,f);break;case 11:case 12:animation(9);break;case 13:animation(synthFireAnimation);break;
     }}else{switch(kind){
         case 2:jump(96,10);break;case 3:jump(64,12);break;case 4:case 6:animation(12);break;case 5:animation(11);break;
-        case 7:{auto n=nextGameRandom(m)&3;if(n==0||n==1){if(!(nextGameRandom(m)&1)){m.b(e+0x6f,2);return;}animation(n==0?12:11);}else{animation(14);if(n==3)m.b(e+0xb6,m.b(e+0xb6)|32);}break;}
+        case 7:{auto n=nextGameRandom(m)&3;animation(n==0?12:n==1?11:14);if(n==3)m.b(e+0xb6,m.b(e+0xb6)|32);break;}   // the PS1's far table sends the Queen to the near roll (0x8002ec8c); no extra coin flip back to state 2
         case 8:case 9:m.b(e+0x6f,0);m.w(e+0x52,2);break;case 11:case 12:animation(9);break;case 13:animation(synthFireAnimation);break;
         case 14:if((nextGameRandom(m)&7)<3)animation(11);else{m.b(e+0x6c,m.b(e+0x6c)|1);animation(10);}break;
     }}

@@ -507,12 +507,12 @@ bool explorerSurvivalSetup(Scene& s)
             if (v.doorEntry.size() != std::size_t(&d - v.cfg.doors.data()) + 1) { break; }
         }
         if (v.doorEntry.size() != v.cfg.doors.size()) return false;
-        for (unsigned i : v.doorEntry) { s.doors.entries[i].target = false; s.doors.entries[i].remaining = 0; }
+        for (unsigned i : v.doorEntry) { s.doors.entries[i].scripted = true; s.doors.entries[i].target = false; s.doors.entries[i].remaining = 0; }
         if(v.cfg.queensRevenge()){
             s.pickups.clear();
             for(unsigned index:v.doorEntry){
                 auto& door=s.doors.entries[index];
-                door.amount=door.previous=0.f;
+                door.amount=door.previous=0.f;door.state=ExplorerDoor::Closed;door.step=door.raised=0;
                 for(auto cell:door.cells){
                     m.b(cell+10,20);
                     m.b(cell+7,m.b(cell+7)|128);

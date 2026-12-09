@@ -88,6 +88,8 @@ void updateEnemyTask(PlayerControlMemory m,unsigned task,const PlayerControlServ
             if(m.b(e+0x6c)&32){release();return;}
             if(m.b(e+0xb6)&4){m.b(e+0x6f,8);stop();auto attr=m.b(m.d(e+0x78)+10);if(attr>=45&&attr<=52){auto direction=(attr-45)&3;auto speed=m.w(e+0x5e);if(direction==0)m.w(e+0x34,0u-speed);else if(direction==1)m.w(e+0x30,speed);else if(direction==2)m.w(e+0x30,0u-speed);else m.w(e+0x34,speed);}}
             break;
+        // 0x12ed4 here is the difficulty (PS1 0x80017760, 0x8006c304): on Acid Reign (0) a body leaves no acid square, as the
+        // PlayStation (0x8002fa00).
         case 8:{auto cell=m.d(e+0x78);if(m.b(cell+10)==6&&int(m.b(cell+13))-int(m.b(cell+11))<4){release();return;}
             if(m.b(cell+10)<45){stop();if((call(0x12ed4,e)&65535)&&m.b(e+0x74)>=2&&m.b(e+0x74)<=6&&!m.b(cell+10))m.b(cell+10,12);}break;}
         }

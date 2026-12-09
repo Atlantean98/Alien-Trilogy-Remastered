@@ -111,7 +111,7 @@ void movePlayer(WorldPlayerState& s,LevelGrid& g,std::span<const std::int16_t,40
     g.cells[s.currentCell].bytes[12]=0;
     s.scratchRotation=buildRotation(s.moveAngles,trig);
     auto d=rotateVector(s.moveAngles,s.localMovement,trig);
-    auto speed=s.localMovement[2];
+    auto speed=s.speed>=0?s.speed:s.localMovement[2];
     auto conveyorSpeed=std::int16_t(speed==0?128:speed<32?32:(s.movementFlags&2)?word(std::int32_t(speed)-32):speed);
     // On run mode the speed<32 case still yields 32; this mirrors the original branches.
     Vec3s auxiliary{0,0,conveyorSpeed};

@@ -73,7 +73,7 @@ void ExplorerEnemies::initialize(unsigned difficulty){hatchRescued.clear();homeW
     for(unsigned p:{0x234410u,0x23440cu,0x23442cu,0x234408u,0x234434u,0x2343fcu,0x234420u,0x234428u,0x234438u,0x234430u,0x234424u,0x23443cu}){m.d(p,0x31f000);}
     m.d(0x236304,0x350000);resetProjectilePool(m);m.d(0x351900+24,0);
     m.w(0x31f000,0);m.d(0x94bc8,0x31f100);
-    for(unsigned i=0;i<unsigned(m.w(0xa0c30))*m.w(0xa0c32);++i)m.w(m.d(0xa0c40)+i*16+8,0xffff);
+    if(!originalAreas)for(unsigned i=0;i<unsigned(m.w(0xa0c30))*m.w(0xa0c32);++i)m.w(m.d(0xa0c40)+i*16+8,0xffff);
     services(m,0x2ee20,0,0,0);
     for(auto e:active()){auto kind=m.b(e+0x74);if(kind<15)loadBundle(names[kind]);sprite(e);}
 }
@@ -137,6 +137,169 @@ bool ExplorerEnemies::navigate(unsigned e,bool recovering){
     }
     m.w(e+0x38,x-m.w(0xa0c34));m.w(e+0x3a,0);m.w(e+0x3c,z-m.w(0xa0c36));updateEnemyTargetDistance(m,e);m.w(e+0x56,yawBetweenPoints(m,e,e+0x38)&4095);return true;
 }
+// A destination (+0x38) the PlayStation accepts: on the map, not a wall or object cell (attribute 20-44), and nobody
+// standing on it (or only the player's own mark, 255, where the routine allows it).
+bool ExplorerEnemies::usableTarget(unsigned e,bool allowPlayerMark)const{
+    const unsigned x=unsigned(m.s(e+0x38)+m.w(0xa0c34))>>9,z=unsigned(m.s(e+0x3c)+m.w(0xa0c36))>>9;   // (16-bit, as the original's srl)
+    if(x>m.w(0xa0c30)||z>m.w(0xa0c32))return false;
+    const unsigned cell=m.d(0xa0c40)+(z*m.w(0xa0c30)+x)*16,attr=m.b(cell+10),who=m.b(cell+12);
+    if(attr>=20&&attr<45)return false;
+    return !who||(allowPlayerMark&&who==255);
+}
+namespace{
+    // 0x8001fd18: out = base + the vector turned by the angle (the original's own rotation; 2048 points it back at the yaw).
+    void offsetPoint(PlayerControlMemory m,const std::array<std::int16_t,4096>& sine,unsigned base,unsigned out,int angle,int distance){
+        const auto v=rotateVector({0,short(angle&4095),0},{0,0,short(distance)},sine);
+        const short bx=m.s(base),bz=m.s(base+4);m.w(out,unsigned(short(bx+v[0])));m.w(out+2,0);m.w(out+4,unsigned(short(bz+v[2])));
+    }
+    // 0x8002de24 / 0x8002df68: the neighbouring node (+4..+7, 255 ends the list) with the highest (toward the player) or
+    // lowest value, starting from the enemy's own node; the destination is that node's cell (+256 on a flagged axis).
+    void nodeTarget(PlayerControlMemory m,unsigned e,bool highest){
+        const unsigned nodes=m.d(0xa0c50),own=nodes+m.b(e+0x76)*8;unsigned best=m.b(e+0x76),value=m.b(own+2);
+        for(unsigned i=4;i<8;++i){const unsigned n=m.b(own+i);if(n==255)break;const unsigned v=m.b(nodes+n*8+2);if(highest?v>value:v<value){value=v;best=n;}}
+        const unsigned node=nodes+best*8,flags=m.b(node+3);
+        m.w(e+0x38,m.b(node)*512u-(flags&1?m.w(0xa0c34)-256u:m.w(0xa0c34)));m.w(e+0x3a,0);m.w(e+0x3c,m.b(node+1)*512u-(flags&2?m.w(0xa0c36)-256u:m.w(0xa0c36)));
+    }
+}
+// 0x8002d058 (DOS slot 0x31d30): can it walk or see this way? Nothing past 8192. Two rays, 200 either side of it, march
+// 256 at a time (distance/256 steps, at least 2); every step of each must be on the map, not a wall or object cell
+// (attributes 20-44) and nobody's cell (its own counts as empty). On an ordinary cell the ceiling must clear its height
+// (and, for the Queen, 3072 above the last floor) and the floor may rise at most 256 and fall at most 1024 from the last
+// step (512 and 2048 for one on the ceiling, which follows the ceiling instead); on a special cell (45 and up) the floor
+// is simply taken (the Queen still needs 3072 of headroom there).
+// Impact sparks (issue 28). The original throws kind 7 particles out of the projectile pool where a round strikes: 4 for the
+// pistol, 32 the shotgun, 16 the pulse rifle and Smartgun (PS1 0x80024998's table; fewer in co-op), each 16 ticks, falling,
+// drawn as 2x2 dots. Surface 1 / 2 (map attributes 9 / 8) throw them slower and in other colours.
+void ExplorerEnemies::impactSparks(unsigned p,unsigned surface){
+ const unsigned kind=m.b(p+0x1e);const bool coop=m.b(0x9e0a8)!=0;
+ unsigned count=coop?(kind==0?2:kind==1?14:kind==2||kind==4?6:4):(kind==1?32:kind==2||kind==4?16:4);
+ const int base=surface?0x10:0x40;const auto from=m.d(p);
+ while(count--){
+  const auto q=acquireProjectile(m);if(!q)break;
+  const short yaw=short(nextGameRandom(m)&0xfff);
+  m.b(q+0x1c,16);m.b(q+0x1d,16);m.b(q+0x1e,7);m.b(q+0x20,0);m.w(q+0x1a,surface);m.d(q+12,m.d(p+12));
+  const auto pos=m.d(q),vel=m.d(q+4);for(unsigned i=0;i<3;++i)m.w(pos+i*2,m.w(from+i*2));
+  m.w(q+0x18,(nextGameRandom(m)&0x1f)+0x10);
+  const short up=short((nextGameRandom(m)&0xf)+0x10),out=short(base+int(nextGameRandom(m)&0x1f));
+  const auto v=rotateVector({0,yaw,0},{0,up,out},sine);for(unsigned i=0;i<3;++i)m.w(vel+i*2,v[i]);
+  activateProjectile(m,q);
+ }
+}
+// 0x2a6e0: a hit alien sheds particles of the given kind (8 debris, 9 acid, 10 for kind 13), 16 of them (64 for an explosive),
+// living 32-47 ticks. Acid (9/10) that reaches the player burns, as the original.
+void ExplorerEnemies::hitParticles(unsigned p,unsigned kind){
+ const unsigned source=m.b(p+0x1e);const bool explosive=source==11||source==12||source==19,coop=m.b(0x9e0a8)!=0;
+ unsigned count=explosive?(coop?40:64):4;   /* A/B: the original (0x80024c24) sheds 4 a hit, 64 for explosive rounds (the PC build: 16) */const auto from=m.d(p);
+ while(count--){
+  const auto q=acquireProjectile(m);if(!q)break;
+  const short yaw=short(nextGameRandom(m)&0xfff);
+  m.w(q+0x1a,1);m.b(q+0x21,0);m.b(q+0x20,0);m.b(q+0x1c,(nextGameRandom(m)&0xf)+0x20);m.b(q+0x1e,kind);m.b(q+0x1d,explosive);m.d(q+12,m.d(p+12));
+  const auto pos=m.d(q),vel=m.d(q+4);for(unsigned i=0;i<3;++i)m.w(pos+i*2,m.w(from+i*2));
+  m.w(q+0x18,(nextGameRandom(m)&0x1f)+0x30);
+  const short up=short((nextGameRandom(m)&0xf)+0x10),out=short((nextGameRandom(m)&0x1f)+0x10);
+  const auto v=rotateVector({0,yaw,0},{0,up,out},sine);for(unsigned i=0;i<3;++i)m.w(vel+i*2,v[i]);
+  activateProjectile(m,q);
+ }
+}
+bool ExplorerEnemies::lineOfSight(unsigned e,int yaw,unsigned distance)const{
+    if(distance>8192)return false;
+    const auto rot=[&](int angle,int d){return rotateVector({0,short(angle&4095),0},{0,0,short(d)},sine);};
+    const auto step=rot(yaw+2048,256),left=rot(yaw+1024,200),right=rot(yaw+3072,200);
+    int rays[2][2]={{m.s(e)+left[0],m.s(e+4)+left[2]},{m.s(e)+right[0],m.s(e+4)+right[2]}};
+    const bool ceilingWalker=m.b(e+0x6c)&8,queen=m.b(e+0x74)==7;const int up=ceilingWalker?512:256,down=ceilingWalker?2048:1024;
+    int steps=int(distance>>8);if(steps<2)steps=2;
+    const unsigned width=m.w(0xa0c30),height=m.w(0xa0c32),grid=m.d(0xa0c40),own=m.d(e+0x78);
+    LevelGrid level{std::uint16_t(width),std::uint16_t(height),std::span<LevelCell>(reinterpret_cast<LevelCell*>(const_cast<std::uint8_t*>(m.bytes.data())+grid),size_t(width)*height)};
+    int y=m.s(e+2);
+    for(;steps>0;--steps){
+        for(auto& ray:rays){
+            const unsigned x=unsigned(std::uint16_t(ray[0]+m.w(0xa0c34))),z=unsigned(std::uint16_t(ray[1]+m.w(0xa0c36)));
+            if((x>>9)>width||(z>>9)>height)return false;
+            const unsigned cell=grid+((z>>9)*width+(x>>9))*16,attr=m.b(cell+10);
+            if(attr>=20&&attr<45)return false;
+            if(cell!=own&&m.b(cell+12))return false;
+            if(attr>=45){const int floor=floorHeight(level,x,z);if(queen&&ceilingHeight(level,x,z)<floor+3072)return false;y=floor;continue;}
+            const int ceiling=ceilingHeight(level,x,z);int next=ceiling;
+            if(!ceilingWalker){if(ceiling<y+m.s(e+10))return false;if(queen&&ceiling<y+3072)return false;next=floorHeight(level,x,z);}
+            if(next>y&&next-y>up)return false;
+            if(next<y&&y-next>down)return false;
+            y=next;
+        }
+        for(auto& ray:rays){ray[0]+=step[0];ray[1]+=step[2];}
+    }
+    return true;
+}
+// 0x8002d764 (DOS slot 0x32500), the shooters' check (guards, soldiers, synthetics, handlers, and the Queen's spit): from
+// its eyes (576 up) toward the player, in 3D - the line climbs or falls with the height difference - in 256 steps
+// (distance/256, at least 2), nothing past 5461. Every step must be on the map, off wall and object cells (20-44), above
+// the floor, and below the ceiling; a cell with someone in it stops it, except a crate's (20) or barrel's (23), which
+// only blocks below its top (floor + 512), or a tall object's (25, floor + 1024).
+// Where the flash sits on each shooter's firing frame (front view), measured from the sprites against the shot's start
+// (576 up, the guard's 704): the synthetic's starburst is out at its right hand, the soldier's up at his shoulder.
+ExplorerEnemies::MuzzleShot ExplorerEnemies::muzzleOffset(unsigned kind){
+    switch(kind){case 11:return {-57,84};case 12:return {3,226};case 13:return {-160,25};case 14:return {-114,75};default:return {};}
+}
+bool ExplorerEnemies::lineOfFire(unsigned e,int yaw,unsigned distance){
+    if(distance>5461)return false;
+    const unsigned scratch=0x351800,eye=scratch+8;
+    m.w(eye,m.w(e));m.w(eye+2,unsigned(m.s(e+2)+576));m.w(eye+4,m.w(e+4));
+    const int across=int(enemyHorizontalDistance(m,eye,0xa0a48));
+    m.w(scratch,unsigned(short(m.s(eye+2)-1024-m.s(0xa0a4a))));m.w(scratch+2,0);m.w(scratch+4,unsigned(short(across)));
+    const short elevation=short(yawBetweenPoints(m,0x94b92,scratch)-2048);
+    auto step=rotateVector({elevation,0,0},{0,0,256},sine);step=rotateVector({0,short((yaw+2048)&4095),2048},step,sine);
+    int steps=int(distance>>8);if(steps<2)steps=2;
+    const unsigned width=m.w(0xa0c30),height=m.w(0xa0c32),grid=m.d(0xa0c40),own=m.d(e+0x78);
+    LevelGrid level{std::uint16_t(width),std::uint16_t(height),std::span<LevelCell>(reinterpret_cast<LevelCell*>(m.bytes.data()+grid),size_t(width)*height)};
+    int px=m.s(eye),py=m.s(eye+2),pz=m.s(eye+4);
+    for(;steps>0;--steps){
+        const unsigned x=unsigned(std::uint16_t(px+m.w(0xa0c34))),z=unsigned(std::uint16_t(pz+m.w(0xa0c36)));
+        if((x>>9)>width||(z>>9)>height)return false;
+        const unsigned cell=grid+((z>>9)*width+(x>>9))*16,attr=m.b(cell+10);
+        if(attr>=20&&attr<45)return false;
+        int top=floorHeight(level,x,z);
+        const unsigned who=cell==own?0u:m.b(cell+12);
+        if(who==20||who==23)top+=512;else if(who==25)top+=1024;else if(who)return false;
+        if(unsigned(std::uint16_t(py))<unsigned(std::uint16_t(top)))return false;
+        if(unsigned(std::uint16_t(ceilingHeight(level,x,z)))<unsigned(std::uint16_t(py)))return false;
+        px+=step[0];py+=step[1];pz+=step[2];
+    }
+    return true;
+}
+// 0x8002dc70 (DOS slot 0x329e0): up to four tries at a point 1024-1535 from the player in a random direction, at least a
+// band away from the enemy and not off in the distance, that it can walk to in a straight line.
+bool ExplorerEnemies::chaseNearPlayer(unsigned e){
+    for(unsigned attempt=0;attempt<4;++attempt){
+        const int distance=int(nextGameRandom(m)&0x1ff)+1024,angle=int(nextGameRandom(m)&0xfff);
+        offsetPoint(m,sine,0xa0a48,e+0x38,angle,distance);
+        if(!usableTarget(e,true))continue;
+        updateEnemyTargetDistance(m,e);const unsigned band=m.b(e+0x75);if(!band||band==4)continue;
+        m.w(e+0x56,yawBetweenPoints(m,e,e+0x38)&4095);
+        if(lineOfSight(e,m.s(e+0x56),m.d(e+0x64)))return true;
+    }
+    return false;
+}
+// 0x8002e128 (slot 0x32ddc) and 0x8002e5c0 (slot 0x33208): the best neighbouring node, then a point 512-1023 round it,
+// then the enemy's own node, then a point round that - the first one in a band that it can see.
+bool ExplorerEnemies::chaseByNodes(unsigned e,bool towardPlayer){
+    auto accept=[&](bool needBand){updateEnemyTargetDistance(m,e);const unsigned band=m.b(e+0x75);if(needBand&&(!band||band>=4))return false;
+        if(!usableTarget(e,true))return false;m.w(e+0x56,yawBetweenPoints(m,e,e+0x38)&4095);return lineOfSight(e,m.s(e+0x56),m.d(e+0x64));};
+    auto around=[&]{const int distance=int(nextGameRandom(m)&0x1ff)+512,angle=int(nextGameRandom(m)&0xfff);offsetPoint(m,sine,e+0x38,e+0x38,angle,distance);};
+    nodeTarget(m,e,towardPlayer);if(accept(true))return true;
+    around();if(accept(true))return true;
+    setEnemyPathTarget(m,e);if(accept(true))return true;
+    around();return accept(true);
+}
+// 0x8002e920 (slot 0x334e4): up to four tries 1024 ahead, within 512 either side of where it faces, on a free cell it can see.
+bool ExplorerEnemies::wanderAhead(unsigned e){
+    for(unsigned attempt=0;attempt<4;++attempt){
+        const int angle=m.s(e+0x42)+int(nextGameRandom(m)&0x3ff)+2048-512;
+        offsetPoint(m,sine,e,e+0x38,angle,1024);
+        if(!usableTarget(e,false))continue;
+        updateEnemyTargetDistance(m,e);m.w(e+0x56,yawBetweenPoints(m,e,e+0x38)&4095);
+        if(lineOfSight(e,m.s(e+0x56),m.d(e+0x64)))return true;
+    }
+    return false;
+}
 PlayerControlResult ExplorerEnemies::external(Mem&,unsigned r,unsigned a,unsigned b,unsigned c){
     ++effects[r];if(sound&&(r==0x40604||r==0x40460||r==0x403ec)){
         unsigned slot=a;
@@ -150,12 +313,21 @@ PlayerControlResult ExplorerEnemies::external(Mem&,unsigned r,unsigned a,unsigne
             g_survival.active&&g_survival.cfg.queensRevenge()&&m.b(a+0x74)==7);return {};
         case 0x600000:++flameKills;return {};
         case 0x12ed4:return {getRenderMode(m),0};
-        case 0x31d30:case 0x32500:return {sight(a,static_cast<short>(b),c,r==0x31d30)?0xffffffffu:0u,0};
-        case 0x329e0:case 0x32ddc:case 0x33208:case 0x334e4:return {navigate(a)?0xffffffffu:0u,0};
+        case 0x31d30:return {lineOfSight(a,static_cast<short>(b),c)?0xffffffffu:0u,0};   // the PlayStation's own check
+        case 0x32500:return {lineOfFire(a,static_cast<short>(b),c)?0xffffffffu:0u,0};   // the PlayStation's own check
+        // The PlayStation's own destination routines (they were stood in for by a cell-by-cell search, which stopped a chasing
+        // alien at every cell; the original walks it straight at a point by the player).
+        case 0x329e0:return {chaseNearPlayer(a)?0xffffffffu:0u,0};
+        case 0x32ddc:return {chaseByNodes(a,true)?0xffffffffu:0u,0};
+        case 0x33208:return {chaseByNodes(a,false)?0xffffffffu:0u,0};
+        case 0x334e4:return {wanderAhead(a)?0xffffffffu:0u,0};
         // Host sight/path adapters above are provisional. These effects have
         // no host sound/drop/region implementation yet and are counted.
         case 0x3b61c:if(droppedItem)droppedItem(a);return {};
-        case 0x2acac:case 0x2a4e8:case 0x2a6e0:case 0x41044:case 0x2d004:case 0x44fa0:return {};
+        case 0x2a4e8:impactSparks(a,b);return {};   // issue 28: the impact sparks the port never threw
+        case 0x2a6e0:hitParticles(a,b);return {};
+        case 0x2a684:return {};   // a landed particle's small world effect (no host drawing yet)
+        case 0x2acac:case 0x41044:case 0x2d004:case 0x44fa0:return {};
         case 0x40db0:if(projectileAction)projectileAction(a);return {};
         case 0x406ec:if(levelAction)levelAction(a);return {};
         case 0x404f8:if(sound)sound(a,0);return {};
@@ -178,6 +350,7 @@ PlayerControlResult ExplorerEnemies::external(Mem&,unsigned r,unsigned a,unsigne
             int cx=(m.s(pos)+m.w(0xa0c34))>>9,cz=(m.s(pos+4)+m.w(0xa0c36))>>9;
             if(cx<0||cz<0||cx>=m.w(0xa0c30)||cz>=m.w(0xa0c32)){releaseProjectile(m,p);return {};}
             m.d(p+12,m.d(0xa0c40)+(cz*m.w(0xa0c30)+cx)*16);activateProjectile(m,p);
+            {auto muzzle=muzzleOffset(m.b(a+0x74));if(m.b(a+0xb6)&32)muzzle.side=short(-muzzle.side);muzzle.flight=std::max(1u,unsigned(dist)/unsigned(std::max(1,m.s(a+0x4c)+128)));muzzleShots[p]=muzzle;}
             return {};
         }
         case 0x2ab70:{ // 0x80025120: handler grenade projectile (kind 13)
@@ -414,7 +587,9 @@ void ExplorerEnemies::tick(const Vec3s& initialPosition,unsigned healthValue){
     std::erase_if(squadRounds,[](const SquadRound& r){return r.age*SquadRoundSpeed>=std::hypot(double(r.to[0]-r.from[0]),double(r.to[1]-r.from[1]),double(r.to[2]-r.from[2]))+SquadRoundSpeed;});
     Vec3s position=initialPosition;
     ++ticks;if(fireCooldown)--fireCooldown;for(unsigned i=0;i<3;++i)m.w(0xa0a48+i*2,position[i]);m.w(0xa0ab8,healthValue);if(!coopTarget&&m.w(0xa0b30))m.w(0xa0b30,m.w(0xa0b30)-1);
-    m.b(0x95f9c,1);m.w(0xa0adc,0);
+    // The noise a shot or throw makes (0xa0adc: 128-640) dies away 1 a tick, as the original's 0x8003b420; enemies in earshot
+    // (+0x50) hear the player while it lasts. (It was cleared here each tick, before any enemy listened.)
+    m.b(0x95f9c,1);if(m.w(0xa0adc))m.w(0xa0adc,m.w(0xa0adc)-1);
     // Snapshot task handles so creation/removal during a callback is safe.
     std::vector<unsigned> tasks;for(auto t=m.d(0x22ceb8);t&&tasks.size()<256;t=m.d(t+24))tasks.push_back(t);
     for(auto t:tasks){auto e=m.d(t+8);if(e<0x300000||e>=0x300000+128*208)continue;if(coopTarget){coopTarget(e);for(unsigned axis=0;axis<3;++axis)position[axis]=short(m.w(0xa0a48+axis*2));healthValue=m.w(0xa0ab8);}
@@ -531,18 +706,6 @@ const int nx=int(cx)+dx,nz=int(cz)+dz;if(nx<0||nz<0||nx>=int(w)||nz>=int(h))cont
         }
         movingTicks+=before!=m.d(e)||beforeZ!=m.w(e+4);attackTicks+=m.b(e+0x6f)==5;
     }
-    if(!coopTarget)corpseContact(position,healthValue);
-}
-void ExplorerEnemies::corpseContact(const Vec3s& position,unsigned healthValue){
-    // Some special/death animation bridges never stamp the native acid floor.
-    // Resolve contact from retained alien bodies as well, without altering terrain.
-    if(healthValue&&!m.w(0xa0abc)&&!m.w(0xa0ae4))for(auto e:active()){
-        unsigned kind=m.b(e+0x74);if(kind<1||kind>9||m.s(e+0x58)>0||isAttachedEntity(e))continue;
-        double radius=kind==2||kind==3?192:kind==7?640:320;
-        if(std::abs(int(position[1])-m.s(e+0x5a))>128||std::hypot(double(m.s(e)-position[0]),double(m.s(e+4)-position[2]))>radius)continue;
-        if(!clearSegment(e,m.s(e)+m.w(0xa0c34),m.s(e+4)+m.w(0xa0c36),position[0]+m.w(0xa0c34),position[2]+m.w(0xa0c36),false))continue;
-        terrainDamage(survivalSkullEnabled(survivalSkulls,GameOverManSkull)?2:1,5);break;
-    }
 }
 int ExplorerEnemies::autoAimPitch(const Vec3s& position,int yaw,int fallback,unsigned weapon){
     const double angle=yaw*6.283185307179586/4096,cs=std::cos(angle),sn=std::sin(angle);double best=1e9;int pitch=fallback;
@@ -625,7 +788,7 @@ void ExplorerEnemies::emitVent(unsigned e,unsigned kind,int speed){
 void ExplorerEnemies::tickVent(unsigned task){
  auto e=m.d(task+8);unsigned kind=m.b(e+0x74);bool steam=kind==16||kind==18;unsigned phase=m.d(task+20)+1;if(phase>m.w(e+0x48))phase=0;m.d(task+20,phase);auto raw=m.d(0x2365d4)+m.b(e+0x77)*20;bool active=false;
  if(m.b(raw+7)<m.b(raw+8)){if(!(m.b(e+0x6c)&16)){m.b(e+0x6c,m.b(e+0x6c)|16);m.w(0xa0ae6+kind*2,m.w(0xa0ae6+kind*2)+1);++ventsDisabled;if(hazardNotice)hazardNotice(steam?L"Steam valve closed":L"Flame jet shut down");}}
- else {updateEnemyPlayerDistance(m,e);if(m.d(e+0x60)<=7680&&m.w(m.d(e+0x78)+8)){
+ else {updateEnemyPlayerDistance(m,e);if(m.d(e+0x60)<=7680&&(m.w(m.d(e+0x78)+8)&(originalAreas?m.w(0xa0cc0):0xffffu))){   // 0x8003003c: only while its area is in view (0x8008d510), so a vent's cycle starts when first seen
   switch(m.b(e+0x6f)){
    case 0:if(m.s(e+0x58)<=0){m.d(task+12,0);m.d(task+20,0);m.b(e+0x6f,8);}break;
    case 6:m.d(task+12,0);m.d(task+20,0);m.w(e+0x4e,0);m.b(e+0x6f,0);m.w(e+0x52,1);break;
@@ -785,7 +948,9 @@ void ExplorerEnemies::tickProjectiles(){
  auto list=active();std::vector<int> hp;for(auto e:list)hp.push_back(m.s(e+0x58));
  // Keep ballistic player rounds alive at their late-flight damage stage.
  // Flame, grenades and enemy projectiles retain their original lifetimes.
- for(auto p=m.d(0x236300);p;p=m.d(p+0x24)){unsigned kind=m.b(p+0x1e);if((kind==0||kind==1||kind==2||kind==4)&&m.b(p+0x1c)<=1)m.b(p+0x1c,2);}
+ // Only with Bullet range: Match draw distance (beyond the original fade); otherwise they expire as on the PS1 (0x8002545c: pistol
+ // 20 ticks, shotgun 16, pulse rifle and smartgun 28, at 256 a tick plus the player's speed).
+ if(playerHitRangeScale>1)for(auto p=m.d(0x236300);p;p=m.d(p+0x24)){unsigned kind=m.b(p+0x1e);if((kind==0||kind==1||kind==2||kind==4)&&m.b(p+0x1c)<=1)m.b(p+0x1c,2);}
  auto observe=coopProjectile;
  std::vector<int> before;
  if(survivalMovement){
@@ -815,6 +980,8 @@ void ExplorerEnemies::tickProjectiles(){
     };
  }
  updateProjectiles(m,0x351900,services,true,observe);
+ {std::set<unsigned> live;for(auto p=m.d(0x236300);p;p=m.d(p+36))live.insert(p);std::erase_if(playerRounds,[&](unsigned p){const unsigned kind=m.b(p+30);return !live.contains(p)||(kind!=0&&kind!=2&&kind!=4);});}
+ std::erase_if(muzzleShots,[&](const auto& item){return m.b(item.first+30)!=5||m.b(item.first+28)+item.second.flight<64;});   // landed, gone or reused
  if(!survivalShotProjectiles.empty()){
     std::set<unsigned> liveProjectiles,liveShots;
     for(auto p=m.d(0x236300);p;p=m.d(p+36))liveProjectiles.insert(p);
@@ -835,7 +1002,7 @@ std::vector<unsigned> ExplorerEnemies::smartGunTargets(int yaw){
 bool ExplorerEnemies::fireWeapon(const Vec3s& position,int yaw,int pitch,unsigned weapon,short movement){
  std::vector<unsigned> existingProjectiles;for(auto p=m.d(0x236300);p;p=m.d(p+36))existingProjectiles.push_back(p);
  constexpr unsigned ammunition[]={0xa0abe,0xa0ac2,0xa0ac4,0xa0acc,0xa0aca};if(weapon>=5||!health()||!m.w(ammunition[weapon]))return false;
- for(unsigned i=0;i<3;++i)m.w(0xa0a20+i*2,position[i]+(i==1?768:0));m.w(0xa0ba0,0);m.w(0xa0ba2,yaw);m.w(0xa0ba4,2048);// Native projectile pitch has the opposite sign to the freelook camera.
+ for(unsigned i=0;i<3;++i)m.w(0xa0a20+i*2,position[i]+(i==1?768+eyeOffset:0));m.w(0xa0ba0,0);m.w(0xa0ba2,yaw);m.w(0xa0ba4,2048);// Native projectile pitch has the opposite sign to the freelook camera.
     m.w(0xa0ba8,-pitch);m.w(0xa0a52,yaw);m.w(0xa0a64,movement);
  auto before=m.w(ammunition[weapon]);auto write=[&](unsigned a,const Vec3s& v){for(unsigned i=0;i<3;++i)m.w(a+i*2,v[i]);};
  auto cell=[&](unsigned projectile){auto pos=m.d(projectile);int x=(m.s(pos)+m.w(0xa0c34))>>9,z=(m.s(pos+4)+m.w(0xa0c36))>>9;if(x<0||z<0||x>=m.w(0xa0c30)||z>=m.w(0xa0c32))return false;m.d(projectile+12,m.d(0xa0c40)+(z*m.w(0xa0c30)+x)*16);return true;};
@@ -847,7 +1014,7 @@ bool ExplorerEnemies::fireWeapon(const Vec3s& position,int yaw,int pitch,unsigne
   // 0x2b5dc/0x2b9d0: two flame streams, one unit of fuel, 80 base
   // damage, 15/14 tick lifetimes. Contact stops the stream, not its damage.
   bool first=false;for(unsigned stream=1;stream<3;++stream){m.w(0x236310,stream);auto p=acquireProjectile(m);if(!p)break;auto pos=m.d(p),vel=m.d(p+4);m.b(p+32,0);m.b(p+30,3);m.w(p+26,80);m.b(p+28,16-stream);m.b(p+29,16-stream);
-   Vec3s v{position[0],short(position[1]+768-128+int(nextGameRandom(m)&31)),position[2]};auto offset=rotateVector({0,short(yaw),2048},{56,0,0},sine);for(unsigned i=0;i<3;++i)v[i]+=offset[i];write(pos,v);
+   Vec3s v{position[0],short(position[1]+768+eyeOffset-128+int(nextGameRandom(m)&31)),position[2]};   /* 0x800258f8: the eye, less 128, plus 0-31 */auto offset=rotateVector({0,short(yaw),2048},{56,0,0},sine);for(unsigned i=0;i<3;++i)v[i]+=offset[i];write(pos,v);
    auto velocity=rotateVector({short(pitch&4095),56,0},{0,0,short(movement+128+int(nextGameRandom(m)&63))},sine);velocity=rotateVector({0,short(yaw),2048},velocity,sine);write(vel,velocity);bool valid=true;
    for(unsigned step=0;step<stream;++step){for(unsigned i=0;i<3;++i)m.w(pos+i*2,m.w(pos+i*2)+m.w(vel+i*2));if(!cell(p)){valid=false;break;}if(collideProjectileWithMap(m,p,services)){write(vel,{0,0,0});break;}}
    if(!valid){releaseProjectile(m,p);break;}activateProjectile(m,p);if(stream==1){first=true;m.w(0xa0aca,m.w(0xa0aca)-1);}
@@ -873,6 +1040,7 @@ bool ExplorerEnemies::fireWeapon(const Vec3s& position,int yaw,int pitch,unsigne
     if(std::find(existingProjectiles.begin(),existingProjectiles.end(),p)!=existingProjectiles.end())continue;
     emitted=true;
     if(survivalMovement)survivalShotProjectiles[p]=shot;
+    if(const unsigned kind=m.b(p+30);kind==0||kind==2||kind==4)playerRounds.insert(p);
     if(coopEmitted)coopEmitted(p);
  }
  unsigned used=before-m.w(ammunition[weapon]);
@@ -892,7 +1060,7 @@ bool ExplorerEnemies::fireWeapon(const Vec3s& position,int yaw,int pitch,unsigne
 
 // Player constructors 0x2be10 (pulse grenade) and 0x2c160 (seismic charge).
 bool ExplorerEnemies::throwGrenade(const Vec3s& position,int yaw,int pitch,bool pulse,short movement,bool rocket){
- unsigned ammo=pulse?0xa0ac8:0xa0ad0;if(!health()||attached()||(!rocket&&!m.w(ammo)))return false;auto p=acquireProjectile(m);if(!p)return false;auto pos=m.d(p),vel=m.d(p+4);
+ unsigned ammo=pulse?0xa0ac8:0xa0ad0;if(!health()||(!rocket&&!m.w(ammo)))return false;auto p=acquireProjectile(m);if(!p)return false;auto pos=m.d(p),vel=m.d(p+4);
  for(unsigned axis=0;axis<3;++axis)m.w(pos+axis*2,position[axis]+(axis==1?(pulse?640:512):0));auto velocity=rotateVector({short(pitch),0,0},{0,-24,short(std::min(int(movement)+(pulse?256:64),pulse?256:128))},sine);velocity=rotateVector({0,short(yaw),2048},velocity,sine);for(unsigned axis=0;axis<3;++axis)m.w(vel+axis*2,velocity[axis]);
  m.d(p+8,m.d(pulse?0x236bf4:0x236bdc));m.w(p+16,0);m.w(p+18,pulse?(-yaw)&4095:0);m.w(p+20,0);m.w(p+24,pulse?16:8);m.w(p+26,320);m.b(p+28,pulse?48:64);m.b(p+29,0);m.b(p+30,pulse?12:19);m.b(p+32,0);
  int x=(m.s(pos)+m.w(0xa0c34))>>9,z=(m.s(pos+4)+m.w(0xa0c36))>>9;if(x<0||z<0||x>=m.w(0xa0c30)||z>=m.w(0xa0c32)){releaseProjectile(m,p);return false;}m.d(p+12,m.d(0xa0c40)+(z*m.w(0xa0c30)+x)*16);activateProjectile(m,p);if(!rocket){

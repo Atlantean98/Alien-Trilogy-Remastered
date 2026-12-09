@@ -63,6 +63,12 @@ Options
 Adjust graphics, display, audio, and controls.
 = グラフィック、画面、サウンド、操作を設定します。
 
+Play Game
+= ゲームをプレイ
+
+Start, load or continue the campaign, Survival, Extermination or online co-op.
+= キャンペーン、サバイバル、エクスターミネーション、オンライン協力プレイを開始・ロード・再開します。
+
 Enter Password
 = パスワード入力
 
@@ -699,8 +705,11 @@ Volume
 Difficulty (Locked)
 = 難易度（固定）
 
-Camera Sway: On
-= カメラの揺れ：オン
+Camera Sway: Sway and bob
+= カメラの揺れ：横揺れと上下
+
+Camera Sway: Bob only
+= カメラの揺れ：上下のみ
 
 Camera Sway: Off
 = カメラの揺れ：オフ
@@ -717,11 +726,20 @@ Set keyboard, mouse, and controller inputs.
 Choose the default difficulty for a new campaign.
 = 新しいキャンペーンの難易度を選びます。
 
-Toggle camera and weapon movement while walking or running.
-= 歩行中や走行中のカメラと武器の揺れを切り替えます。
+Sway and bob tilts the camera from side to side with each step, as the original does. Bob only keeps the up and down bob. Off holds the camera still.
+= 横揺れと上下：オリジナルと同じく、歩くたびにカメラが左右に傾きます。上下のみ：上下の揺れだけを残します。オフ：カメラを固定します。
 
-Set the display mode, rendering quality, and frame rate.
-= 画面モード、描画品質、フレームレートを設定します。
+Set the display mode, resolution, monitor, frame rate and brightness.
+= 画面モード、解像度、モニター、フレームレート、明るさを設定します。
+
+Set rendering, the graphics API, antialiasing and texture filtering.
+= 描画、グラフィックAPI、アンチエイリアス、テクスチャ補間を設定します。
+
+Modern Enhancements
+= モダン機能
+
+Optional modern changes: field of view, crosshair, weapon switching, HD textures and more.
+= 任意の現代的な変更：視野角、照準、武器切り替え、HDテクスチャなど。
 
 Read the credits for Alien Trilogy: Remastered and the original game.
 = Alien Trilogy: Remastered とオリジナル版のクレジットを見ます。
@@ -1353,6 +1371,24 @@ Level fades: Off
 Level fades
 = レベルのフェード
 
+Bullet range: Original
+= 射程：オリジナル
+
+Bullet range: Match draw distance
+= 射程：描画距離に合わせる
+
+Original: your shots stop hitting at the original fade distance. Match draw distance: they reach as far as you can see. Off in online co-op.
+= オリジナル：弾はオリジナルのフェード距離までしか当たりません。描画距離に合わせる：見える所まで届きます。オンライン協力プレイでは無効。
+
+Reload: Original
+= リロード：オリジナル
+
+Reload: Keep rounds
+= リロード：残弾を保持
+
+Original: reloading early throws away the rounds left in the clip. Keep rounds: they stay, and the clip is topped up.
+= オリジナル：早めにリロードするとマガジンの残弾は捨てられます。残弾を保持：残弾はそのままで、マガジンが補充されます。
+
 Original lowers the gun out of view and raises the next one, as the original. Fast swaps at once.
 = 「オリジナル」は銃を画面外に下げてから次の武器を上げます（オリジナルと同じ）。「高速」はすぐに切り替えます。
 
@@ -1380,6 +1416,9 @@ Midtones
 Shadows
 = シャドウ
 
+HUD brightness
+= HUDの明るさ
+
 OK
 = OK
 
@@ -1398,8 +1437,11 @@ Brighten or dim the middle shades. 0 is the original.
 Lift or deepen the darkest parts. 0 is the original.
 = 最も暗い部分を持ち上げる、または沈めます。0がオリジナルです。
 
-Keep these settings and return to Graphics.
-= この設定を保存してグラフィックに戻ります。
+Dim the health, ammunition and tracker displays, for dark rooms and OLED screens. 100% is the original.
+= 体力・弾薬・トラッカーの表示を暗くします。暗い部屋や有機ELディスプレイ向け。100%がオリジナルです。
+
+Keep these settings and return to Display.
+= この設定を保存して画面に戻ります。
 
 Brightness, contrast, gamma, highlights, midtones and shadows, with the game shown live as you change them.
 = 明るさ、コントラスト、ガンマ、ハイライト、中間調、シャドウ。変更しながらゲーム画面をそのまま確認できます。

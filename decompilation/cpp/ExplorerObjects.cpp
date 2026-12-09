@@ -3,7 +3,11 @@
 #include <algorithm>
 #include <stdexcept>
 using namespace trilogy::original;
-namespace {constexpr unsigned Pool=0x320000;}
+namespace {constexpr unsigned Pool=0x320000;
+ // The floor height at a square's centre, slopes and steps included (0x80021144 on the PS1, which places every map
+ // object this way: Med Lab's windows stand on slope squares, 64 above or below the flat height).
+ int centreFloor(unsigned type,unsigned floor){int base=int(floor)*32;switch(type){case 0x2e:return base+128;case 0x31:case 0x33:case 0x35:case 0x37:return base+64;case 0x32:case 0x34:case 0x36:case 0x38:return base-64;}return base;}
+}
 void ExplorerObjects::load(PlayerControlMemory memory,bool walkThroughWalls){
  m=memory;effects.clear();entries.clear();removed.assign(m.w(0xa0c1e),false);destroyed=exploded=0;
  // 0x36b38: the serialized health byte is measured in sixteen-point units.
@@ -19,7 +23,7 @@ void ExplorerObjects::place(unsigned i,bool walkThroughWalls){
   auto r=m.d(0xa0c58)+i*16,p=Pool+i*40;unsigned kind=m.b(r+2);
   m.b(p+24,kind);m.b(p+25,m.b(r+3)|(kind>=33?1:0));m.w(p+26,m.b(r+4)*16);m.b(p+28,m.b(r+6));m.b(p+29,m.b(r+7));m.b(p+30,i);m.b(p+31,0);m.b(p+32,m.b(r+8));m.b(p+33,m.b(r+9));m.w(p+34,m.w(r+14));m.w(p+36,m.w(r+10));m.w(p+38,m.w(r+12));
   unsigned x=m.b(r),z=m.b(r+1),cell=m.d(0xa0c40)+(z*m.w(0xa0c30)+x)*16;
-  m.w(p,int(x*512+256)-m.w(0xa0c34));m.w(p+4,int(z*512+256)-m.w(0xa0c36));m.w(p+2,m.b(cell+11)*32);m.d(p+20,cell);
+  m.w(p,int(x*512+256)-m.w(0xa0c34));m.w(p+4,int(z*512+256)-m.w(0xa0c36));m.w(p+2,centreFloor(m.b(cell+10),m.b(cell+11)));m.d(p+20,cell);
   // L161's confirmed walk-through organic walls retain their visible geometry.
   // Do not turn their object rectangles into solid occupants. Other levels keep
   // the recovered blast-only wall behaviour, including L112's seismic secret.
@@ -54,8 +58,11 @@ void ExplorerObjects::tick(){
   if((kind==21||kind==28||kind==29)&&textureChange)for(unsigned j=0;j<m.w(p+38);++j)textureChange(1,m.w(p+36)+j);
   // 0x375d0 and 0x376b8: contents appear only after destruction delay.
   if(kind==28&&glass)glass(p);
-  if(kind==23){++exploded;if(sound)sound(33);if(blast)blast(p,m.d(p+20));}
-  else{if(sound)sound(kind==28?108:41);if(m.b(p+28)!=255){if(m.b(p+25)&2){if(enemy)enemy(p,m.b(p+28));}else if(pickup)pickup(p,m.b(p+28));}if(m.b(p+29)!=255&&pickup)pickup(p,m.b(p+29));}
+  auto noise=[&](unsigned slot){if(soundAt)soundAt(slot,m.s(p),m.s(p+4));else if(sound)sound(slot);};
+  if(kind==23){++exploded;noise(33);if(blast)blast(p,m.d(p+20));}
+  else{noise(kind==28?108:41);if(m.b(p+28)!=255){if(m.b(p+25)&2){if(enemy)enemy(p,m.b(p+28));}else if(pickup)pickup(p,m.b(p+28));}if(m.b(p+29)!=255&&pickup)pickup(p,m.b(p+29));}
+  // 0x800329e8 (crates, kinds 20 and 25) and 0x80032b24 (barrels) break the model's faces into spinning shards.
+  if((kind==20||kind==23||kind==25)&&shatter)shatter(p);
  }
 }
 

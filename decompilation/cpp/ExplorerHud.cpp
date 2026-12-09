@@ -7,7 +7,7 @@
 #include <cmath>
 using namespace trilogy::original;
 namespace {constexpr unsigned Object=0x31d000;}
-void ExplorerHud::load(PlayerControlMemory memory,const std::filesystem::path& root,bool alien){m=memory;soundCues.clear();flameActive=false;assetRoot=root;auto statusFile=root/"GameData/PS1/CD/LANGUAGE"/(alien?"PNL1GFXU.BND":"PNL0GFXU.BND");if(!std::filesystem::exists(statusFile))statusFile=root/"GameData/PS1/CD/LANGUAGE"/(alien?"PNL1GFXU.BND":"PNL0GFXU.BND");statusArt.load(statusFile,0);statusIndices=explorerChunks(statusFile).at("TP00");statusPalette=explorerChunks(statusFile).at("CL00");for(auto& [page,pixels]:statusArt.pages)for(auto& pixel:pixels)if((pixel&0xffffff)==0)pixel=0;statusImage.width=320;statusImage.height=240;statusImage.pixels.resize(320*240);selectedWeapon=0;table=0x9ce14;
+void ExplorerHud::load(PlayerControlMemory memory,const std::filesystem::path& root,bool alien){m=memory;soundCues.clear();flameActive=false;flameHold=flameVolume=flameApplied=0;opened={};assetRoot=root;auto statusFile=root/"GameData/PS1/CD/LANGUAGE"/(alien?"PNL1GFXU.BND":"PNL0GFXU.BND");if(!std::filesystem::exists(statusFile))statusFile=root/"GameData/PS1/CD/LANGUAGE"/(alien?"PNL1GFXU.BND":"PNL0GFXU.BND");statusArt.load(statusFile,0);statusIndices=explorerChunks(statusFile).at("TP00");statusPalette=explorerChunks(statusFile).at("CL00");for(auto& [page,pixels]:statusArt.pages)for(auto& pixel:pixels)if((pixel&0xffffff)==0)pixel=0;statusImage.width=320;statusImage.height=240;statusImage.pixels.resize(320*240);selectedWeapon=0;table=0x9ce14;
     trackerFrame=trackerTicks=trackerPause=trackerHold=0;trackerPing=false;ExplorerTextures art;art.load(root/"GameData/PS1/CD/GFX"/(alien?"PANEL3GF.BND":"PANELGFX.BND"));
     for(unsigned frame=0;frame<8;++frame){auto& image=trackerFrames[frame];image.width=82;image.height=74;image.left=223;image.top=155;image.pixels.assign(82*74,0);
         auto blit=[&](unsigned descriptor,int left,int top,int width,int height,bool flipX,bool flipY){auto r=art.rect(descriptor);if(!r)throw std::runtime_error("Missing original motion tracker descriptor");for(int y=0;y<height;++y)for(int x=0;x<width;++x){auto color=art.pixel(r->page,r->x+(flipX?width-1-x:x),r->y+(flipY?height-1-y:y));if(color>>24)image.pixels[(top+y)*82+left+x]=0x80000000u|(((color>>16&255)/2)<<16)|(((color>>8&255)/2)<<8)|((color&255)/2);}};
@@ -18,12 +18,21 @@ chunks=explorerChunks(root/"GameData/PS1/CD/GFX/MM9.BND");auto clut=chunks.at("C
 void ExplorerHud::animation(unsigned index){mode=index;group=m.d(table+index*8);program=m.d(table+index*8+4);m.d(Object+0x14,group);m.d(Object+0x18,program+2);m.d(Object+0x1c,program+4);m.w(Object+0x30,1);m.w(Object+0x32,m.w(program));m.b(Object+0x36,0);m.w(Object+0x3a,0);advanceAnimation(m,Object);captureSound();}
 void ExplorerHud::tick(bool rapidFire){
     previousSwitchOffset=switchOffset;
+    // PS1 0x8003b570: the flame sound holds while the flamethrower is out and its 15 frames run, then loses 300 a frame
+    if(flameVolume){if(selectedWeapon==4&&flameHold)--flameHold;else if(flameVolume>300)flameApplied=flameVolume-=300;else flameVolume=flameApplied=0;}
     if(switchStage==1){switchOffset=std::min(128u,switchOffset+16);if(switchOffset==128){const unsigned target=pendingWeapon;select(target);switchStage=2;switchOffset=previousSwitchOffset=128;}}
     else if(switchStage==2){switchOffset-=16;if(!switchOffset)switchStage=0;}
-    ++trackerTicks;if(trackerTicks&1){if(trackerPause)--trackerPause;else if(trackerHold)--trackerHold;else{trackerFrame=(trackerFrame+1)&7;trackerHold=1;if(!trackerFrame){trackerPause=32;trackerPing=true;}}}
-if(reloadTicks&&!--reloadTicks){auto address=reserveAddress();if(address&&m.w(address)){m.w(address,m.w(address)-1);m.w(ammoAddress(),selectedWeapon==0?15:100);}else if(selectedWeapon==0)m.w(ammoAddress(),1);}syncAmmo();for(unsigned i=0;i<(rapidFire&&mode==1?2u:1u);++i){bool due=m.w(Object+0x30)==1;advanceAnimation(m,Object);if(due)captureSound();if(m.b(Object+0x36)&6)break;}if(mode&&(m.b(Object+0x36)&6))animation(0);if(!ammo&&!mode&&!reloadTicks)reload();}
+    // PS1 0x80036278 steps the tracker every frame: a ping every 48 (1.6 s in DuckStation); this stepped every other tick
+    ++trackerTicks;if(trackerPause)--trackerPause;else if(trackerHold)--trackerHold;else{trackerFrame=(trackerFrame+1)&7;trackerHold=1;if(!trackerFrame){trackerPause=32;trackerPing=true;}}
+if(reloadTicks)--reloadTicks;syncAmmo();for(unsigned i=0;i<(rapidFire&&mode==1?2u:1u);++i){bool due=m.w(Object+0x30)==1;advanceAnimation(m,Object);if(due)captureSound();if(m.b(Object+0x36)&6)break;}if(mode&&(m.b(Object+0x36)&6))animation(0);if(!ammo&&!mode&&!reloadTicks)reload();}
 void ExplorerHud::fire(bool consume){if(consume&&!canFire())return;if(consume){--ammo;m.w(ammoAddress(),ammo);}else syncAmmo();if(selectedWeapon==4)flameActive=true;if(mode!=1||selectedWeapon!=4)animation(1);}
-void ExplorerHud::reload(){if(!switchStage&&!reloadTicks&&reserveAddress()&&ammo<(selectedWeapon==0?15u:100u)&&(reserve()||(selectedWeapon==0&&!ammo))){reloadTicks=30;animation(2);if(selectedWeapon!=3)soundCues.push_back(reloadSound());}}
+void ExplorerHud::reload(){if(!switchStage&&!reloadTicks&&reserveAddress()&&ammo<(selectedWeapon==0?15u:100u)&&(reserve()||(keepRounds&&opened[selectedWeapon])||(selectedWeapon==0&&!ammo))){{   // The PlayStation reloads at once and fires again 7 (pistol), 8 (pulse rifle) or 10 (smartgun) frames later
+     // (DuckStation: refilled 6/12/8 frames after the last shot, the next shot 13/20/18); this waited 30 ticks, then refilled.
+     constexpr unsigned settle[]={7,0,8,10,0};auto address=reserveAddress();
+     const unsigned clip=selectedWeapon==0?15:100;auto& open=opened[selectedWeapon];
+     if(keepRounds&&(open||(address&&m.w(address)))){const unsigned need=clip-ammo;if(open<need&&address&&m.w(address)){m.w(address,m.w(address)-1);open=static_cast<unsigned short>(open+clip);}const unsigned take=std::min<unsigned>(need,open);open=static_cast<unsigned short>(open-take);m.w(ammoAddress(),ammo+take);}
+     else if(address&&m.w(address)){m.w(address,m.w(address)-1);m.w(ammoAddress(),clip);}else if(selectedWeapon==0)m.w(ammoAddress(),1);
+     syncAmmo();reloadTicks=settle[selectedWeapon];}animation(2);if(selectedWeapon!=3)soundCues.push_back(reloadSound());}}
 const ExplorerSprite& ExplorerHud::weapon(){auto frame=m.d(Object+0x10);static const ExplorerSprite empty{};if(!frame)return empty;if(cache.contains(frame))return cache.at(frame);unsigned width=m.w(frame+4),height=m.w(frame+6);if(!width||!height||width*height>65536)throw std::runtime_error("Invalid weapon frame size");const std::vector<unsigned char>* selected=nullptr;unsigned count=program>group&&(program-group)%12==0?std::min(32u,(program-group)/12):1;
     for(auto& [tag,data]:chunks)if(tag[0]=='F'){bool valid=true;for(unsigned i=0;i<count;++i){auto r=group+i*12;try{explorerDecodeFrame(data,m.d(r+8),m.w(r+4)*unsigned(m.w(r+6)));}catch(const std::exception&){valid=false;break;}}if(valid){selected=&data;break;}}
     if(!selected)throw std::runtime_error("Weapon frame group does not match selected weapon bundle");auto raw=explorerDecodeFrame(*selected,m.d(frame+8),width*height);ExplorerSprite sprite;sprite.width=width;sprite.height=height;sprite.left=m.s(frame);sprite.top=m.s(frame+2);sprite.pixels.resize(raw.size());for(unsigned i=0;i<raw.size();++i){unsigned index=raw[i];if(!index)continue;unsigned p=index*3;if(p+2>=palette.size())p=0;auto channel=[&](unsigned c){return std::min(255u,unsigned(palette[p+c])*4);};sprite.pixels[i]=0xff000000u|(channel(0)<<16)|(channel(1)<<8)|channel(2);}return cache.emplace(frame,std::move(sprite)).first->second;
@@ -39,7 +48,7 @@ std::vector<const ExplorerSprite*> ExplorerHud::weaponFrames(){
 
 std::vector<std::array<double,2>> ExplorerHud::contacts(PlayerControlMemory m,std::span<const unsigned> entities,const Vec3s& player,int yaw){
     std::vector<std::array<double,2>> result;double angle=yaw*6.283185307179586/4096,cs=std::cos(angle),sn=std::sin(angle);
-    for(auto e:entities){auto kind=m.b(e+0x74),state=m.b(e+0x6f);if(kind>=15||!kind||state>=7||(kind==10&&state==4))continue;if(kind!=10&&!m.w(e+0x30)&&!m.w(e+0x32)&&!m.w(e+0x34)&&(state<3||state>6))continue;
+    for(auto e:entities){auto kind=m.b(e+0x74),state=m.b(e+0x6f);if(kind>=15||!kind||state>=7||(kind==10&&state==4))continue;if(auto task=m.d(e+0xc0);task&&m.d(task+4)==0x3032c)continue;   /* a facehugger on your face isn't on the tracker */if(kind!=10&&!m.w(e+0x30)&&!m.w(e+0x32)&&!m.w(e+0x34)&&(state<3||state>6))continue;
         int dx=int(player[0])-m.s(e),dz=int(player[2])-m.s(e+4);if(std::abs(dx)>12288||std::abs(dz)>12288)continue;
         result.push_back({(dx*cs+dz*sn)/256.0,(-dx*sn+dz*cs)/256.0});
     }return result;
@@ -62,7 +71,7 @@ unsigned ExplorerHud::fireSound()const{constexpr unsigned sounds[]={ExplorerAudi
 unsigned ExplorerHud::reloadSound()const{constexpr unsigned sounds[]={ExplorerAudio::PistolReload,15,5,18,10};return sounds[selectedWeapon];}
 bool ExplorerHud::select(unsigned weapon){
     if(!owns(weapon)||weapon==selectedWeapon)return false;constexpr unsigned tables[]={0x9ce14,0x9ce04,0x9cde4,0x9ce44,0x9ce2c};constexpr const char* bundles[]={"MM9.BND","SHOTGUN.BND","PULSE.BND","SMART.BND","FLAME.BND"};
-    soundCues.clear();stopFiring();switchStage=switchOffset=previousSwitchOffset=0;selectedWeapon=weapon;table=tables[weapon];m.w(0xa0aae,weapon);reloadTicks=0;chunks=explorerChunks(assetRoot/"GameData/PS1/CD/GFX"/bundles[weapon]);auto clut=chunks.at("C000");for(unsigned i=0;i<256;++i){unsigned c=clut.at(i*2)|(unsigned(clut.at(i*2+1))<<8);palette[i*3]=(c&31)*63/31;palette[i*3+1]=((c>>5)&31)*63/31;palette[i*3+2]=((c>>10)&31)*63/31;}cache.clear();syncAmmo();animation(0);soundCues.push_back(reloadSound());this->weapon();return true;
+    soundCues.clear();stopFiring();switchStage=switchOffset=previousSwitchOffset=0;selectedWeapon=weapon;table=tables[weapon];m.w(0xa0aae,weapon);reloadTicks=0;chunks=explorerChunks(assetRoot/"GameData/PS1/CD/GFX"/bundles[weapon]);auto clut=chunks.at("C000");for(unsigned i=0;i<256;++i){unsigned c=clut.at(i*2)|(unsigned(clut.at(i*2+1))<<8);palette[i*3]=(c&31)*63/31;palette[i*3+1]=((c>>5)&31)*63/31;palette[i*3+2]=((c>>10)&31)*63/31;}cache.clear();syncAmmo();animation(0);this->weapon();return true;   // no sound: the PS1 plays none on a weapon switch (DuckStation, 25 switches)
 }
 bool ExplorerHud::cycle(int direction){const unsigned from=switchStage==1?pendingWeapon:selectedWeapon;for(unsigned offset=1;offset<5;++offset){unsigned candidate=(int(from)+direction*int(offset)+25)%5;if(owns(candidate))return choose(candidate);}return false;}
 bool ExplorerHud::choose(unsigned weapon){
@@ -71,8 +80,9 @@ bool ExplorerHud::choose(unsigned weapon){
     pendingWeapon=weapon;if(switchStage!=1){switchStage=1;stopFiring();if(mode&&mode!=2)animation(0);}return true;
 }
 
-void ExplorerHud::captureSound(){if(m.b(Object+0x36)&16)soundCues.push_back(m.w(Object+0x38));}
-void ExplorerHud::stopFiring(){if(flameActive){flameActive=false;animation(0);soundCues.push_back(10);}}
+void ExplorerHud::captureSound(){if(!(m.b(Object+0x36)&16))return;const unsigned sound=m.w(Object+0x38);soundCues.push_back(sound);
+    if(sound==11){if(!flameVolume)flameApplied=0x2fff;flameHold=15;flameVolume=0x2fff;}}   // PS1 0x800397b0: a new sound starts at 0x2fff; one still playing only has its hold and level reset
+void ExplorerHud::stopFiring(){if(flameActive){flameActive=false;animation(0);}}   // the PS1 plays no release sound: the flame's own sound fades out
 
 const ExplorerSprite& ExplorerHud::status(){
  auto& pixels=statusImage.pixels;std::fill(pixels.begin(),pixels.end(),0);statusHealth=m.w(0xa0ab8);statusArmor=m.w(0xa0aba);statusAmmo=ammo+(selectedWeapon==0?reserve()*15:selectedWeapon==2||selectedWeapon==3?reserve()*100:0);
@@ -90,5 +100,5 @@ const ExplorerSprite& ExplorerHud::status(){
  statusPixels=0;for(auto pixel:pixels)statusPixels+=pixel!=0;return statusImage;
 }
 
-ExplorerHud::NetworkState ExplorerHud::networkState()const{return {selectedWeapon,mode,group,program,ammo,reloadTicks,trackerFrame,trackerTicks,trackerPause,trackerHold,flameActive};}
-void ExplorerHud::networkState(const NetworkState& state){if(state.selected>4||state.mode>3||state.trackerFrame>7||state.reloadTicks>300)throw std::runtime_error("Invalid co-op HUD state");if(state.selected!=selectedWeapon)select(state.selected);selectedWeapon=state.selected;mode=state.mode;group=state.group;program=state.program;ammo=state.ammo;reloadTicks=state.reloadTicks;trackerFrame=state.trackerFrame;trackerTicks=state.trackerTicks;trackerPause=state.trackerPause;trackerHold=state.trackerHold;flameActive=state.flameActive;soundCues.clear();}
+ExplorerHud::NetworkState ExplorerHud::networkState()const{return {selectedWeapon,mode,group,program,ammo,reloadTicks,trackerFrame,trackerTicks,trackerPause,trackerHold,flameActive,0,{opened[0],opened[1],opened[2],opened[3],opened[4]}};}
+void ExplorerHud::networkState(const NetworkState& state){if(state.selected>4||state.mode>3||state.trackerFrame>7||state.reloadTicks>300||std::any_of(std::begin(state.opened),std::end(state.opened),[](unsigned short n){return n>100;}))throw std::runtime_error("Invalid co-op HUD state");for(unsigned i=0;i<5;++i)opened[i]=state.opened[i];if(state.selected!=selectedWeapon)select(state.selected);selectedWeapon=state.selected;mode=state.mode;group=state.group;program=state.program;ammo=state.ammo;reloadTicks=state.reloadTicks;trackerFrame=state.trackerFrame;trackerTicks=state.trackerTicks;trackerPause=state.trackerPause;trackerHold=state.trackerHold;flameActive=state.flameActive;soundCues.clear();}
