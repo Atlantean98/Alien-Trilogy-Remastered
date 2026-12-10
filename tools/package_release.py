@@ -111,7 +111,7 @@ def main():
 <application xmlns="urn:schemas-microsoft-com:asm.v3"><windowsSettings><longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware></windowsSettings></application>
 <dependency><dependentAssembly><assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="amd64" publicKeyToken="6595b64144ccf1df" language="*"/></dependentAssembly></dependency>
 </assembly>''')
-    numbers = [int(n) for n in re.findall(r"\d+", VERSION)[:3]] + [0]
+    numbers = ([int(n) for n in re.findall(r"\d+", VERSION)[:4]] + [0, 0, 0, 0])[:4]
     rc = OUT / "launcher.rc"
     # --public (release downloads): the project's own icon. Otherwise a local tools/package/icon.ico, if there is one.
     icon = ROOT / "tools/package/icon.ico"
@@ -120,7 +120,7 @@ def main():
     if icon.exists():
         shutil.copy2(icon, OUT / "launcher.ico")
     rc.write_text(('1 ICON "launcher.ico"\n' if icon.exists() else "") + f'''1 24 "launcher.manifest"
-1 VERSIONINFO FILEVERSION {numbers[0]},{numbers[1]},{numbers[2]},0 PRODUCTVERSION {numbers[0]},{numbers[1]},{numbers[2]},0
+1 VERSIONINFO FILEVERSION {numbers[0]},{numbers[1]},{numbers[2]},{numbers[3]} PRODUCTVERSION {numbers[0]},{numbers[1]},{numbers[2]},{numbers[3]}
 BEGIN BLOCK "StringFileInfo" BEGIN BLOCK "040904b0" BEGIN
  VALUE "CompanyName", "Atlantean / NobleElite"
  VALUE "FileDescription", "Alien Trilogy: Remastered launcher"

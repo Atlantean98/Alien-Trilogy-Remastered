@@ -1410,8 +1410,8 @@ Midtones
 Shadows
 = Sombras
 
-HUD brightness
-= Brillo del HUD
+HUD opacity
+= Opacidad del HUD
 
 OK
 = OK
@@ -1431,8 +1431,8 @@ Brighten or dim the middle shades. 0 is the original.
 Lift or deepen the darkest parts. 0 is the original.
 = Aclara u oscurece las partes más oscuras. 0 es el original.
 
-Dim the health, ammunition and tracker displays, for dark rooms and OLED screens. 100% is the original.
-= Atenúa la salud, la munición y el rastreador, para habitaciones oscuras y pantallas OLED. 100 % es el original.
+Make the health, ammunition and tracker displays see-through, so the game shows behind them. Helps against OLED burn-in. 100% is the original.
+= Hace transparentes la salud, la munición y el rastreador, para ver el juego detrás. Ayuda contra las marcas en pantallas OLED. 100 % es el original.
 
 Keep these settings and return to Display.
 = Guarda estos ajustes y vuelve a Pantalla.

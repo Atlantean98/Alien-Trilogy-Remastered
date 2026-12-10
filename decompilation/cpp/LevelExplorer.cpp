@@ -909,7 +909,7 @@ struct Scene {
             pixels=static_cast<unsigned*>(bits);
             width=w;height=h;
         }
-    } overlayBuffer;
+    } overlayBuffer,hudBuffer;   // hudBuffer: the HUD on its own, when HUD opacity is under 100%
     std::vector<unsigned> faceGroups;
     std::vector<unsigned char> hiddenGroups;
     bool cullStaticFaces=true,fastOpaqueFaces=true;
@@ -1866,11 +1866,13 @@ struct Scene {
         const double walkBob=menu.headBob&&player.health?(interpolate?previousSwayAmount+(swayAmount-previousSwayAmount)*renderAlpha:swayAmount):0.;
         double left=width*.5+gun.left*scale,top=height+gun.top*scale+std::abs(std::sin(bobPhase))*4*walkBob*scale+hud.switchDrop(interpolate?renderAlpha:1.)*scale;for(int y=std::max(0,int(top));y<std::min(height,int(top+gun.height*scale));++y)for(int x=std::max(0,int(left));x<std::min(width,int(left+gun.width*scale));++x){int u=int((x-left)/scale),v=int((y-top)/scale);if(u>=0&&v>=0&&u<int(gun.width)&&v<int(gun.height)){auto pixel=gun.pixels[v*gun.width+u];if(pixel){if(!gpuWeapon)overlay[y*width+x]=pixel;lastWeaponBottom=std::max(lastWeaponBottom,y);}}}if(gpuWeapon&&gun.width)gpu->hudSprite(gun.pixels,gun.width,gun.height,float(left),float(top),float(scale));}
         // Original ammo/health/armor artwork and proportional digit sprites.
+        const unsigned hudOpacity=std::clamp(menu.hudOpacity,10u,100u);bool hudLayered=false;
         if(!photoMode&&!activeSurvivalSkull(BrokenVisorSkull)){
         const auto& status=hud.status();
-        // Graphics > Brightness > HUD brightness (issue 49): the panel and tracker drawn see-through, every channel scaled
-        const unsigned hudLevel=std::clamp(menu.hudBrightness,10u,100u)*256/100;
-        auto dim=[hudLevel](unsigned p){if(hudLevel>=256)return p;return (((p>>24)*hudLevel>>8)<<24)|((((p>>16)&255)*hudLevel>>8)<<16)|((((p>>8)&255)*hudLevel>>8)<<8)|((p&255)*hudLevel>>8);};
+        // Display > Brightness > HUD opacity (issue 49): under 100% the panel, tracker and blips go on a layer of their own,
+        // blended over the game at that opacity, so the scene shows through instead of the HUD going dark.
+        unsigned* hudTarget=overlay;
+        if(hudOpacity<100){hudBuffer.ensure(dc,width,height);std::fill_n(hudBuffer.pixels,size_t(width)*height,0);hudTarget=hudBuffer.pixels;hudLayered=true;}
         const double statusScale=height/240.;
         static std::vector<int> statusColumns[2];
         const int starts[]={0,std::max(0,int(width-105*statusScale))};
@@ -1883,16 +1885,16 @@ struct Scene {
         }
         for(int y=0;y<height;++y){
             const auto* source=status.pixels.data()+std::min(239,int(y/statusScale))*320;
-            auto* target=overlay+size_t(y)*width;
+            auto* target=hudTarget+size_t(y)*width;
             for(int side=0;side<2;++side)for(int x=starts[side];x<ends[side];++x){
                 const int u=statusColumns[side][x-starts[side]];
-                if(unsigned(u)<320&&source[u])target[x]=dim(source[u]);
+                if(unsigned(u)<320&&source[u])target[x]=source[u];
             }
         }
         // Original 320x240 tracker layout, anchored to the right edge on wide screens.
         const auto& dish=hud.tracker();double hudScale=height/240.0,trackerLeft=width-97*hudScale,trackerTop=155*hudScale;lastTrackerPixels=0;
-        for(int y=std::max(0,int(trackerTop));y<std::min(height,int(trackerTop+dish.height*hudScale));++y)for(int x=std::max(0,int(trackerLeft));x<std::min(width,int(trackerLeft+dish.width*hudScale));++x){int u=int((x-trackerLeft)/hudScale),v=int((y-trackerTop)/hudScale);if(u>=0&&v>=0&&u<int(dish.width)&&v<int(dish.height)){auto pixel=dish.pixels[v*dish.width+u];if(pixel){overlay[y*width+x]=dim(pixel);++lastTrackerPixels;}}}
-        auto entities=enemies->active();for(auto contact:ExplorerHud::contacts(m,entities,viewPosition,yaw)){if(!ExplorerHud::onTracker(contact))continue;int px=int(width-56*hudScale+contact[0]*hudScale),py=int(192*hudScale+contact[1]*hudScale);for(int y=std::max(0,py);y<std::min(height,py+std::max(1,int(2*hudScale)));++y)for(int x=std::max(0,px);x<std::min(width,px+std::max(1,int(2*hudScale)));++x)overlay[y*width+x]=dim(0xffffffff);}
+        for(int y=std::max(0,int(trackerTop));y<std::min(height,int(trackerTop+dish.height*hudScale));++y)for(int x=std::max(0,int(trackerLeft));x<std::min(width,int(trackerLeft+dish.width*hudScale));++x){int u=int((x-trackerLeft)/hudScale),v=int((y-trackerTop)/hudScale);if(u>=0&&v>=0&&u<int(dish.width)&&v<int(dish.height)){auto pixel=dish.pixels[v*dish.width+u];if(pixel){hudTarget[y*width+x]=pixel;++lastTrackerPixels;}}}
+        auto entities=enemies->active();for(auto contact:ExplorerHud::contacts(m,entities,viewPosition,yaw)){if(!ExplorerHud::onTracker(contact))continue;int px=int(width-56*hudScale+contact[0]*hudScale),py=int(192*hudScale+contact[1]*hudScale);for(int y=std::max(0,py);y<std::min(height,py+std::max(1,int(2*hudScale)));++y)for(int x=std::max(0,px);x<std::min(width,px+std::max(1,int(2*hudScale)));++x)hudTarget[y*width+x]=0xffffffff;}
         if(isolationStage){
             const double angle=yaw*2*Pi/4096,cs=std::cos(angle),sn=std::sin(angle);
             const auto here=exterminationPart(player.currentCell);
@@ -1906,7 +1908,7 @@ struct Scene {
                 const int size=std::max(3,int((rim?3:4)*hudScale));   // bigger than an alien contact, so a tag at the edge still shows
                 const int px=int(width-56*hudScale+c[0]*hudScale)-size/2,py=int(192*hudScale+c[1]*hudScale)-size/2;
                 for(int y=std::max(0,py);y<std::min(height,py+size);++y)
-                    for(int x=std::max(0,px);x<std::min(width,px+size);++x)overlay[y*width+x]=dim(0xff40ff40);
+                    for(int x=std::max(0,px);x<std::min(width,px+size);++x)hudTarget[y*width+x]=0xff40ff40;
             }
         }
         }
@@ -1924,6 +1926,7 @@ struct Scene {
         if(coopGame&&!photoMode&&coopLocal<2){auto& buddy=coopMarines[1-coopLocal];if(buddy.health){auto point=cameraPoint({double(buddy.position[0]),double(buddy.position[1])+1536.,double(buddy.position[2])},camPos,renderYaw,renderPitch,renderRoll);auto marker=explorerCoopMarker(point.x,point.y,point.z,focal,width,height);explorerDrawCoopMarker(overlay,width,height,marker);}}
         BLENDFUNCTION blend{AC_SRC_OVER,0,255,AC_SRC_ALPHA};
         AlphaBlend(dc,0,0,width,height,overlayBuffer.dc,0,0,width,height,blend);
+        if(hudLayered){const auto alpha=BYTE(hudOpacity*255/100);if(gpu)gpu->hudLayer(hudBuffer.pixels,unsigned(width),unsigned(height),alpha);else{GdiFlush();BLENDFUNCTION faded{AC_SRC_OVER,0,alpha,AC_SRC_ALPHA};AlphaBlend(dc,0,0,width,height,hudBuffer.dc,0,0,width,height,faded);}}
         GdiFlush(); // The DIB pixels will be reused on the next frame.
         SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(190,255,210));if(!photoMode&&!activeSurvivalSkull(BrokenVisorSkull)&&debugOverlay){std::wstring title=L"ALIEN TRILOGY - "+(lighting.active?std::wstring(L"LEVEL 3"):level.stem().wstring());textFont.shadow(dc,title,12,10,height/900.);
         std::wstring controls=L"WASD move   Mouse look / LMB fire   Q / wheel switch   1-5 select   E use   B objectives   PgUp/PgDn level   R restart   Esc pause";textFont.box(dc,controls,RECT{12,32,width-12,54},height/1000.);

@@ -65,7 +65,7 @@ public:
  std::wstring slot(unsigned)const;
  std::vector<std::wstring> labels()const{return rows();}
  bool performanceDisplay=false;unsigned crosshair=2;   // ExplorerCrosshair::Style: 0 off, 1 static, 2 reactive
- bool damageFlash=false;bool reloadKeepsRounds=false;bool bulletRangeMatchesDraw=false;unsigned brightness=5;unsigned hudBrightness=100;   // HUD brightness, 10..100 % (issue 49): the status panel and tracker drawn see-through
+ bool damageFlash=false;bool reloadKeepsRounds=false;bool bulletRangeMatchesDraw=false;unsigned brightness=5;unsigned hudOpacity=100;   // HUD opacity, 10..100 % (issue 49): the status panel, tracker and blips blended over the game; 100 = the original
  int contrast=0,gamma=0,highlights=0,midtones=0,shadows=0;   // Graphics > Brightness's page, -10..10 each (ExplorerColorGrade.h)
  bool pictureOpen()const{return open&&page=="picture";}   // the Brightness page: the game shows live behind its panel   // 1-9, 5 = the original
  // The world's brightness curve for a level, as the exponent of a gamma curve (out = in^e, 0..1): 5 is the original

@@ -4,7 +4,7 @@ A native Windows port of *Alien Trilogy* (Probe/Acclaim, 1996). The game's logic
 executable as C++, routine by routine, and runs on the PlayStation version's data from your own disc, with modern
 rendering and controls and a set of new modes.
 
-By **Atlantean / NobleElite**. Current version: **v0.9.7-beta**.
+By **Atlantean / NobleElite**. Current version: **v0.9.7.1-beta**.
 
 > **Not the official remaster.** Nightdive Studios and Atari have announced their own remaster of the game,
 > [*Alien Trilogy: Definitive Edition*](https://www.pcgamer.com/games/fps/the-scariest-fps-of-the-90s-is-getting-a-modern-remaster-from-nightdive-studios/),

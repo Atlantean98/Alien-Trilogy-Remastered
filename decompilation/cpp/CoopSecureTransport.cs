@@ -18,8 +18,8 @@ using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyCompany("Atlantean / NobleElite")]
 [assembly: System.Reflection.AssemblyProduct("Alien Trilogy: Remastered")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Atlantean / NobleElite (MIT License)")]
-[assembly: System.Reflection.AssemblyVersion("0.9.7.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.9.7.0")]
+[assembly: System.Reflection.AssemblyVersion("0.9.7.1")]
+[assembly: System.Reflection.AssemblyFileVersion("0.9.7.1")]
 // Windows SslStream/SChannel supplies TLS; game traffic never uses plaintext TCP.
 class CoopSecureTransport {
  const uint Magic=0x504f4341;const int Maximum=8*1024*1024;

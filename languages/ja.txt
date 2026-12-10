@@ -1416,8 +1416,8 @@ Midtones
 Shadows
 = シャドウ
 
-HUD brightness
-= HUDの明るさ
+HUD opacity
+= HUDの不透明度
 
 OK
 = OK
@@ -1437,8 +1437,8 @@ Brighten or dim the middle shades. 0 is the original.
 Lift or deepen the darkest parts. 0 is the original.
 = 最も暗い部分を持ち上げる、または沈めます。0がオリジナルです。
 
-Dim the health, ammunition and tracker displays, for dark rooms and OLED screens. 100% is the original.
-= 体力・弾薬・トラッカーの表示を暗くします。暗い部屋や有機ELディスプレイ向け。100%がオリジナルです。
+Make the health, ammunition and tracker displays see-through, so the game shows behind them. Helps against OLED burn-in. 100% is the original.
+= 体力・弾薬・トラッカーの表示を半透明にし、後ろのゲーム画面が見えるようにします。有機ELの焼き付き対策に。100%がオリジナルです。
 
 Keep these settings and return to Display.
 = この設定を保存して画面に戻ります。

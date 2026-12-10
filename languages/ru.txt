@@ -2451,8 +2451,8 @@ Midtones
 Shadows
 = Тени
 
-HUD brightness
-= Яркость HUD
+HUD opacity
+= Прозрачность HUD
 
 OK
 = OK
@@ -2472,8 +2472,8 @@ Brighten or dim the middle shades. 0 is the original.
 Lift or deepen the darkest parts. 0 is the original.
 = Поднимает или углубляет самые тёмные участки. 0 — как в оригинале.
 
-Dim the health, ammunition and tracker displays, for dark rooms and OLED screens. 100% is the original.
-= Приглушает индикаторы здоровья, боеприпасов и трекера — для тёмных комнат и OLED-экранов. 100% — как в оригинале.
+Make the health, ammunition and tracker displays see-through, so the game shows behind them. Helps against OLED burn-in. 100% is the original.
+= Делает индикаторы здоровья, боеприпасов и трекера полупрозрачными, чтобы за ними была видна игра. Помогает против выгорания OLED-экранов. 100% — как в оригинале.
 
 Keep these settings and return to Display.
 = Сохранить настройки и вернуться в «Экран».
