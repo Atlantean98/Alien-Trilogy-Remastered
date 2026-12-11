@@ -6,6 +6,14 @@ rendering and controls and a set of new modes.
 
 By **Atlantean / NobleElite**. Current version: **v0.9.7.1-beta**.
 
+> [!CAUTION]
+> **Beware of malware "fixes" in issue comments.** Scam accounts post replies on the Issues page that look like
+> helpful fixes and tell you to paste a command into PowerShell or a terminal (for example `iex (irm ...)`).
+> **Never run them:** they download and run malware that steals passwords, logins and crypto wallets.
+> **I will never ask you to run a command to fix the game.** Real fixes only ever come as a new release on this
+> repository's [Releases](../../releases) page. If you see one of these comments, don't click anything in it, and
+> report the account.
+
 > **Not the official remaster.** Nightdive Studios and Atari have announced their own remaster of the game,
 > [*Alien Trilogy: Definitive Edition*](https://www.pcgamer.com/games/fps/the-scariest-fps-of-the-90s-is-getting-a-modern-remaster-from-nightdive-studios/),
 > for PC and consoles. This project is unrelated to it: an unofficial fan port, previously called *Alien Trilogy:
